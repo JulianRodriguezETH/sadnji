@@ -78,12 +78,12 @@ Ten en cuenta que las pruebas corren en tu equipo con tus permisos, sobre códig
 
 | Equipo | Archivo | La primera vez |
 |---|---|---|
-| Mac con Apple silicon | `mac-arm64.dmg` | Arrástrala a Aplicaciones y ábrela. macOS la detiene porque todavía no está firmada por Apple: entra a **Ajustes del Sistema, Privacidad y seguridad** y pulsa **Abrir igualmente**. |
+| Mac con Apple silicon | `mac-arm64.dmg` | Arrástrala a Aplicaciones y ábrela. Está firmada por Aeis LLC y notarizada por Apple. |
 | Mac con Intel | `mac-x64.dmg` | Igual. |
 | Windows 10 u 11 | `windows-x64.exe` | Si aparece SmartScreen, pulsa **Más información** y **Ejecutar de todas formas**. |
 | Linux | `linux-x86_64.AppImage` | Dale permiso de ejecución y ábrela. |
 
-GitHub construye estos archivos con el código de este repositorio, y `SHA256SUMS.txt` sirve para comprobarlos. También necesitas [git](https://git-scm.com), y [Claude Code](https://code.claude.com/docs/en/setup) y [Codex](https://github.com/openai/codex) instalados y con la sesión iniciada. La app puede instalar los dos si tienes [Node](https://nodejs.org).
+GitHub construye los archivos de Windows y Linux con el código de este repositorio. Los de Mac se construyen con el mismo código en el Mac del autor, para firmarlos. `SHA256SUMS.txt` sirve para comprobarlos todos. También necesitas [git](https://git-scm.com), y [Claude Code](https://code.claude.com/docs/en/setup) y [Codex](https://github.com/openai/codex) instalados y con la sesión iniciada. La app puede instalar los dos si tienes [Node](https://nodejs.org).
 
 Se hizo y se usa en un Mac con Apple silicon. Cada versión se abre y se revisa sola en Mac (Apple silicon), Windows y Linux, pero fuera del Mac se ha usado poco: si algo falla, abre un issue.
 
