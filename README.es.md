@@ -1,0 +1,90 @@
+<p align="center"><img src="docs/banner.gif" width="100%" alt="sadnjiqnd: una figura encapuchada dibujada con letras, con una capa verde y otra amarilla al viento"></p>
+
+<h3 align="center">Claude Code y Codex construyen lo mismo por separado.<br>sadnjiqnd busca la mezcla de los dos que pase todas las pruebas.</h3>
+
+<p align="center"><a href="#usarlo">Usarlo</a> &nbsp;·&nbsp; <a href="#la-mezcladora">La mezcladora</a> &nbsp;·&nbsp; <a href="README.md">English</a></p>
+
+![La mezcladora con la única mezcla que pasa todas las pruebas](docs/mix.jpg)
+
+## Una terminal para los dos
+
+![Una terminal con un mensaje, la respuesta de Claude y debajo la de Codex](docs/terminals.jpg)
+
+Es lo primero que ves. Escribes una vez: Claude va primero, y Codex ve su respuesta y su cambio, corrige lo que esté mal y sigue. Empieza con `@claude` o `@codex` para hablar solo con uno.
+
+Arrastra o pega una imagen o un archivo y lo ves ahí mismo, en miniatura; haz clic para verlo grande. Los dos reciben una copia, así que tu original no cambia. En una terminal de Claude sola, al pasar el mouse por `[Image #3]` se ve la imagen.
+
+- **Una sola copia de trabajo.** Se turnan sobre la misma copia de tu proyecto, así que no se pisan. Tu carpeta no cambia mientras trabajan.
+- **No se pierde nada.** Cada turno es un commit en una rama `sadnjiqnd/together-…`. **Save to my folder** la une a tu rama actual.
+- **Cualquier cuenta.** Pulsa **Claude** o **Codex** para elegir con qué usuario trabaja. La app encuentra las de este equipo (`~/.claude`, `~/.claude-trabajo`, `~/.codex-b`…), y puedes añadir otra e iniciar sesión. Lee el nombre de la cuenta, nunca las claves.
+- **Nada se envía dos veces.** Cada uno recibe solo lo que no ha visto. Un mensaje a los dos gasta tokens en las dos cuentas.
+
+## La mezcladora
+
+Un modelo no es buen juez de su propio trabajo. Por eso los dos escriben el cambio **y** sus pruebas sin verse. Cada archivo cambiado queda como una pista:
+
+- **Mueves el fader** de todo Claude a todo Codex. Los archivos cruzan uno por uno, y el verde y el amarillo muestran quién escribió cada línea.
+- **Cada mezcla se prueba dos veces**: con las pruebas de Claude y con las de Codex.
+- **Best mix** prueba hasta 32 combinaciones y deja la más pequeña que pasa todo.
+- **Clash** muestra dónde chocan: las pruebas de uno que la versión del otro no pasa.
+- **Blind pick** te enseña las dos versiones sin decir de quién es cada una. Eliges, y al final descubres a quién preferiste. La cuenta se guarda en tu equipo.
+- **Save to my folder** une la mezcla a tu rama actual.
+
+Mezclar es git y tu comando de pruebas. No llama a ningún modelo, así que no gasta tokens.
+
+## El tablero
+
+![La lista con un proyecto abierto al lado](docs/dashboard.jpg)
+
+Una sola lista, los mejor valorados primero: 28 proyectos de código abierto para pentest, defensa, agentes y aprendizaje, ordenados por estrellas de GitHub. Mientras está abierta se actualiza cada diez minutos. Las filas se mueven cuando cambia el orden, y los proyectos populares de los temas `pentesting` y `claude-code` entran solos. Arriba está tu semana (tokens, sesiones, hallazgos de seguridad).
+
+- **Elige uno** y lees qué es, en palabras sencillas.
+- **Link to both** lo instala si hace falta ([Homebrew](https://brew.sh) para programas, el instalador de [skills](https://github.com/vercel-labs/skills) para skills) y les explica a Claude y a Codex qué es y cómo usarlo. Desde tu siguiente mensaje los dos lo conocen.
+- **Run it** abre una terminal con el comando escrito. Los ataques nunca arrancan solos, y los agentes tienen la instrucción de no lanzarlos: tú pulsas Enter.
+- **Search GitHub** encuentra cualquier otro proyecto público, y también lo puedes enlazar.
+
+En Windows, los programas que necesitan Homebrew se instalan a mano. El instalador de skills consulta las auditorías públicas de skills.sh y envía allí el nombre del skill. Estar en la lista no significa que alguien lo revisó: lee cada proyecto antes de correrlo, y prueba solo apps tuyas o con permiso.
+
+## La seguridad es el tercer juez
+
+Security está con candado hasta que enlaces a tu proyecto una herramienta de pentest o defensa del tablero. Si la pulsas antes, te muestra cuáles. Al enlazarla, Claude y Codex la conocen y la pueden usar.
+
+La vista Security corre escáneres de código abierto que ya tengas instalados (Semgrep, Gitleaks, OSV-Scanner y Trivy) sobre una copia limpia de tu último commit.
+
+- **Fix** convierte un hallazgo en un encargo: un agente lo arregla y el otro lo revisa.
+- **En la mezcladora**, una mezcla que pasa sus pruebas también se escanea, y solo te avisa de lo que agrega.
+- **Las llaves no entran.** La app lee dónde está una llave, nunca la llave.
+
+**Pentest my app** abre [Shannon](https://github.com/KeygraphHQ/shannon) en una terminal. Ataca de verdad una app en ejecución, así que desde aquí solo apunta a tu propio equipo y después de que confirmes que la app es tuya y no es producción. Necesita Docker, su propia configuración y crédito de API.
+
+## Las cuatro formas
+
+| Forma | Qué pasa |
+|---|---|
+| **Mix** | Los dos construyen aparte. Se busca la mejor mezcla y tú la ajustas. |
+| **Relay** | Uno construye. El otro revisa y lo devuelve hasta que pasa, o hasta que se acaban las rondas. |
+| **Fuse** | Los dos construyen aparte. Uno de ellos une las dos versiones. |
+| **Handoff** | Uno empieza y el otro termina sobre los mismos archivos. |
+
+- **Tus archivos no se tocan.** Cada agente trabaja en su propio worktree de git. Lo que guardas queda en una rama y tú decides si la unes.
+- **Gasta menos tokens.** El revisor solo ve lo que cambió desde la ronda anterior, los lockfiles y binarios no se envían y los registros de pruebas se recortan a los errores. Relay y Handoff son los más baratos; Mix y Fuse construyen todo dos veces, pero Mix une las versiones sin llamar a un modelo.
+- **Todo es local.** Usa los CLIs que ya tienes con tu sesión. No ve tus llaves ni tiene servidor.
+
+Ten en cuenta que las pruebas corren en tu equipo con tus permisos, sobre código escrito por un agente, que los agentes parten de tu último commit y que una mezcla vale lo que valgan sus pruebas.
+
+## Usarlo
+
+Necesitas [Node 22 o superior](https://nodejs.org), git y los dos CLIs con la sesión iniciada.
+
+```sh
+git clone https://github.com/JulianRodriguezETH/sadnjiqnd.git
+cd sadnjiqnd
+npm install
+npm start
+```
+
+**En Mac**, descarga el código y haz doble clic en `install.command`. Arma `sadnjiqnd.app` en tu propio equipo, la pone en Aplicaciones y la abre. Vuelve a abrirlo cuando actualices. Para probarla sin instalar, usa `start.command`.
+
+Se hizo y se usa en un Mac con Apple silicon. Las pruebas también corren en Linux y Windows, pero ahí la app se ha usado poco: si algo falla, abre un issue.
+
+Licencia MIT. Proyecto independiente, sin relación con Anthropic ni OpenAI.

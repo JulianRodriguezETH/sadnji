@@ -1,0 +1,229 @@
+import { app, BrowserWindow, dialog, ipcMain, nativeImage, session, shell } from 'electron';
+import { execFile } from 'node:child_process';
+import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { existsSync } from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import pty from 'node-pty';
+import { Run } from './core/runner.js';
+import { inspect, git } from './core/git.js';
+import { usage } from './core/usage.js';
+import { command } from './core/adapters.js';
+import { installed, scan, ownTarget } from './core/scan.js';
+import { SHELF, commandFor, brief } from './core/tools.js';
+import { GitHub, REPO, intro } from './core/github.js';
+import { accounts, as, create, KEY } from './core/accounts.js';
+import { Duo } from './core/duo.js';
+import { testCommand } from './core/tests.js';
+import { take } from './core/drop.js';
+import { pdf } from './core/pdf.js';
+import { reference } from './core/prompts.js';
+import { install, present, AGENTS } from './core/install.js';
+import { addTree, removeTree } from './core/git.js';
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+const page = path.join(here, '..', 'dist', 'index.html');
+const win = process.platform === 'win32';
+const testing = !!process.env.APP_TEST;
+if (testing) app.setPath('userData', process.env.APP_TEST);
+const trees = path.join(app.getPath('userData'), 'worktrees');
+const drops = path.join(app.getPath('userData'), 'drops');
+const settings = path.join(app.getPath('userData'), 'settings.json');
+let w; let project = null; let run = null; let env = { ...process.env };
+const terms = new Map(); const pick = { claude: null, codex: null }; // the chosen account of each, or null for whatever the shell uses
+const remember = async (more) => { const old = await readFile(settings, 'utf8').then(JSON.parse).catch(() => ({})); await mkdir(path.dirname(settings), { recursive: true }); await writeFile(settings, JSON.stringify({ ...old, ...more })); };
+const mineEnv = () => Object.keys(KEY).reduce((e, a) => (pick[a] ? as(e, a, pick[a].dir) : e), env);
+
+const sh = (bin, args, opt = {}) => new Promise((ok) => { execFile(bin, args, { timeout: 8000, windowsHide: true, ...opt }, (e, out) => ok(e ? null : String(out))); });
+
+/** Apps opened from the Dock get a bare PATH, so ask the user's shell for the real one. */
+async function findPath() {
+  if (win) return;
+  const extra = ['/opt/homebrew/bin', '/usr/local/bin', path.join(os.homedir(), '.homebrew/bin'), path.join(os.homedir(), '.local/bin'), path.join(os.homedir(), '.claude/local'), ...['/Applications', path.join(os.homedir(), 'Applications')].map((d) => path.join(d, 'Codex.app/Contents/Resources')).filter((d) => existsSync(path.join(d, 'codex')))]; // the Codex desktop app carries the same program
+  const out = testing ? null : await sh(process.env.SHELL || '/bin/sh', ['-ilc', 'printf "\\n<<%s>>" "$PATH"']);
+  const p = out?.match(/<<(.*)>>/s)?.[1] || env.PATH || '';
+  env = { ...env, PATH: [...new Set([...p.split(':'), ...extra])].filter(Boolean).join(':') };
+}
+
+async function agents() {
+  const one = async (bin) => { const v = await sh(bin, ['--version'], { env, shell: win }); return { found: v !== null, version: v?.trim().match(/\d+\.\d+\.\d+/)?.[0] ?? '' }; };
+  const [claude, codex] = await Promise.all([one('claude'), one('codex')]);
+  return { claude, codex };
+}
+
+async function openProject(dir) {
+  const r = await inspect(dir);
+  if (!r.ok) throw new Error(r.error);
+  await drop(); await duo?.close(); duo = null;
+  project = { root: r.root, branch: r.branch, dirty: r.dirty, test: await testCommand(r.root) };
+  await remember({ project: r.root });
+  return project;
+}
+
+async function drop() { if (run) { run.stop(); await run.ended; await run.cleanup(); run = null; } }
+
+// Only our own page may talk to the main process.
+const mine = (e) => { if (e.senderFrame !== w?.webContents.mainFrame || e.senderFrame.url.split('#')[0] !== pathToFileURL(page).href) throw new Error('Blocked'); };
+const handle = (n, f) => ipcMain.handle(n, (e, ...a) => { mine(e); return f(...a); });
+const on = (n, f) => ipcMain.on(n, (e, ...a) => { mine(e); f(...a); });
+const str = (s, max) => { if (typeof s !== 'string' || s.length > max) throw new Error('Bad input'); return s; };
+const send = (ch, e) => { if (w && !w.isDestroyed()) w.webContents.send(ch, e); };
+
+handle('info', async () => ({ platform: process.platform, version: app.getVersion(), agents: await agents(), project }));
+// Accounts: whichever Claude and Codex logins this computer has.
+const agentOf = (a) => { if (!Object.hasOwn(KEY, a)) throw new Error('Bad input'); return a; };
+async function choose(agent, a) { if (duo?.going) throw new Error('Wait until they finish.'); pick[agent] = { id: a.id, dir: a.dir }; await remember({ accounts: pick }); if (duo) { duo.env = mineEnv(); delete duo.sessions[`${agent}:duo`]; duo.seen[agent] = 0; } } // the new account has not read the conversation yet
+async function people() { const o = {}; for (const a of Object.keys(KEY)) { const list = await accounts(a, env); const on = pick[a]?.id ?? (env[KEY[a]] ? list.find((x) => x.dir === path.resolve(env[KEY[a]]))?.id : null) ?? 'default'; o[a] = { on, list: list.map(({ id, name, user }) => ({ id, name, user })) }; } return o; }
+handle('acc:list', people);
+handle('acc:pick', async (agent, id) => { const a = (await accounts(agentOf(agent), env)).find((x) => x.id === id); if (!a) throw new Error('That account is gone.'); await choose(agent, a); return people(); });
+handle('acc:add', async (agent, name) => { const dir = await create(agentOf(agent), str(name, 40)); await choose(agent, { id: path.basename(dir), dir }); return people(); });
+handle('pick', async () => {
+  const r = await dialog.showOpenDialog(w, { properties: ['openDirectory'], title: 'Open a git repository' });
+  return r.canceled ? null : openProject(r.filePaths[0]);
+});
+handle('run', async (o) => {
+  if (!project) throw new Error('Open a folder first.');
+  if (run?.going) throw new Error('A run is already going.');
+  await drop();
+  const r = new Run({ project: project.root, prompt: str(o.prompt, 100_000), cables: o.cables, rounds: Math.max(1, Math.min(5, Number(o.rounds) || 3)), testCmd: str(o.testCmd ?? '', 2000), treeRoot: trees, env: mineEnv() });
+  run = r; r.going = true;
+  r.on('event', (e) => send('run', e));
+  r.ended = r.start().finally(() => { r.going = false; });
+});
+handle('stop', () => run?.stop());
+handle('keep', async (lane) => { const b = await run.keep(str(lane, 10)); run = null; return b; });
+
+// The mixer. Picks come from the page, so only known files and sides get through.
+const mixer = () => { if (!run?.mixer) throw new Error('There is nothing to mix.'); return run.mixer; };
+const picks = (p) => { const ok = {}; for (const s of mixer().view()) if (['claude', 'both', 'codex'].includes(p?.[s.file])) ok[s.file] = p[s.file]; return ok; };
+handle('mix:look', async (p) => (await mixer().look(picks(p))).text);
+handle('mix:check', (p, cmd) => { mixer().resume(); return mixer().check(picks(p), str(cmd, 2000)); });
+handle('mix:best', (cmd) => mixer().best(str(cmd, 2000), (e) => send('run', { type: 'mixing', ...e })));
+handle('mix:stop', () => mixer().stop());
+handle('mix:clash', (cmd) => mixer().clash(str(cmd, 2000)));
+handle('mix:save', async (p) => { // into the user's folder, on the branch they are on
+  const m = mixer(); const root = run.repo.root; const b = await m.keep(picks(p), run.branch); run.mixer = null; await drop();
+  try { await git(root, 'merge', '--no-edit', b); } catch (e) { await git(root, 'merge', '--abort').catch(() => {}); throw new Error(`Git could not combine it with your folder: ${e.message.split('\n')[0]} The work is safe on ${b}.`); }
+  await git(root, 'branch', '-d', b).catch(() => {}); return (await inspect(root)).branch;
+});
+handle('discard', drop);
+// Security: scanners read a clean copy of the last commit, never the user's folder.
+let have;
+const hub = new GitHub(path.join(app.getPath('userData'), 'stars.json'), testing ? async () => { throw new Error('offline'); } : undefined);
+const rules = () => (testing ? process.env.APP_SEMGREP : undefined);
+handle('hub:list', () => hub.refresh(SHELF.map((t) => t.repo)));
+handle('hub:search', (q) => hub.search(str(q, 200)));
+handle('sec:tools', async () => { have = await installed(env); return { have: { ...(await present(SHELF, env, project?.root)), ...have } }; });
+// The shared terminal, and the projects linked to it.
+let getting = null; let duo = null; const cli = {};
+async function both() {
+  if (!project) throw new Error('Open a folder first.'); if (duo) return duo; const a = await agents(); for (const k of ['claude', 'codex']) cli[k] = a[k].found;
+  duo = new Duo({ project: project.root, treeRoot: trees, env: mineEnv(), here: { ...cli } }); duo.on('event', (e) => send('duo', e)); return duo;
+}
+handle('duo:send', async (text, ids = []) => { if (!Array.isArray(ids) || ids.length > 10) throw new Error('Ten files at a time.'); const files = ids.map((i) => { const f = held.get(i); if (!f) throw new Error('One of the files is gone. Drop it again.'); return f; }); await (await both()).send(str(text, 100_000), files); return true; });
+// Pictures and files dropped on a terminal. The page gets a number for each one, never a path to use.
+const held = new Map(); let count = 0;
+const turn = process.platform === 'darwin' ? async (a, b) => (await sh('/usr/bin/sips', ['-s', 'format', 'jpeg', a, '--out', b], { timeout: 20_000 })) !== null && existsSync(b) : null;
+const FACE = /\.(pdf|mov|mp4|m4v|psd|ai|bmp|avif|key|pages|numbers|docx?|pptx?|xlsx?)$/i; // files with something to see. Text and code keep their name
+async function preview(f) {
+  const pic = f.image ? f.path : f.pages?.[0]; if (pic) { const i = nativeImage.createFromPath(pic); if (i.isEmpty()) return null; const s = i.getSize(); const k = Math.min(1, 1400 / Math.max(s.width, s.height)); return `data:image/jpeg;base64,${(k < 1 ? i.resize({ width: Math.round(s.width * k), quality: 'good' }) : i).toJPEG(86).toString('base64')}`; }
+  if (!FACE.test(f.name)) return null;
+  if (process.platform === 'win32') { const i = await nativeImage.createThumbnailFromPath(f.path, { width: 900, height: 900 }); return i.isEmpty() ? null : i.toDataURL(); }
+  if (process.platform !== 'darwin') return null;
+  const out = await mkdtemp(path.join(os.tmpdir(), 'sadnjiqnd-')); // the Finder's own preview, in its real shape: Electron's version squashes it into a square
+  try { if (await sh('/usr/bin/qlmanage', ['-t', '-s', '1000', '-o', out, f.path], { timeout: 12_000 }) === null) return null; const png = (await readdir(out)).find((x) => x.endsWith('.png')); return png ? `data:image/png;base64,${(await readFile(path.join(out, png))).toString('base64')}` : null; } finally { await rm(out, { recursive: true, force: true }); }
+}
+handle('file:take', async (file, bytes, name, look) => {
+  const f = await take(file ? { path: str(file, 4096) } : { name: str(name, 300), bytes }, { dir: drops, root: project?.root, turn, pdf: process.platform === 'darwin' ? pdf : null }); const id = ++count; held.set(id, f);
+  const pic = look ? await preview(f).catch(() => null) : null;
+  return { id, name: f.name, size: f.size, image: f.image, pic, path: f.original && !/[\x00-\x1f\x7f]/.test(f.original) ? f.original : f.path }; // a name with a hidden Enter in it must not reach a shell
+});
+handle('duo:again', async (agent) => { if (!duo) throw new Error('There is nothing left to answer.'); await duo.again(agentOf(agent)); return true; });
+handle('duo:stop', () => { getting?.stop(); duo?.stop(); });
+handle('duo:merge', async () => { if (!duo) throw new Error('There is nothing new to save.'); await duo.merge(); return project.branch; });
+handle('agent:get', async (agent) => { const t = AGENTS[agentOf(agent)]; if (getting) throw new Error('Something is already installing.'); getting = install(t, { env, cwd: os.homedir(), say: (line) => send('install', { id: t.id, line }) }); try { await getting.done; } finally { getting = null; } const a = await agents(); if (duo) duo.here = { claude: a.claude.found, codex: a.codex.found }; return a; });
+handle('duo:link', async (what, again) => {
+  const id = str(what, 150); const t = SHELF.find((x) => x.id === id); if (!t && !REPO.test(id)) throw new Error('Bad project name'); if (getting) throw new Error('Something is already being linked.'); const d = await both(); if (d.going) throw new Error('Wait until they finish, then link it.'); if (d.links.some((l) => l.id === id)) return true;
+  const say = (line) => send('install', { id, line }); let text = t ? brief(t) : 'Use it as reference, or propose the smallest integration that helps this project.';
+  if (t?.get) { if (t.get.skills) await d.ready(); if (!(await present([t], env, d.dir ?? project.root))[t.id]) { getting = install(t, { env, cwd: t.get.skills ? d.dir : os.homedir(), say }); try { await getting.done; } finally { getting = null; } } if (t.get.skills) await d.save('Link', t.name); have = undefined; }
+  if (!t?.get?.skills && t?.plug !== 'scan') { say('Reading what it does'); const r = await hub.readme(t?.repo ?? id).catch((e) => { if (!t) throw e; return ''; }); if (r) text = `${reference(t?.repo ?? id, r)}\n${text}`; else text = `${t.name} (${t.repo}): ${t.about}\n${text}`; }
+  d.link({ id, name: t?.name ?? id, text, allow: t?.plug === 'scan' ? t.bin : undefined }); return true;
+});
+handle('hub:about', async (repo) => intro(await hub.readme(str(repo, 150))));
+handle('sec:scan', async () => {
+  if (!project) throw new Error('Open a folder first.'); have ??= await installed(env); if (!Object.values(have).some(Boolean)) throw new Error('Install at least one scanner first.');
+  const r = await inspect(project.root); const dir = path.join(trees, `scan-${Date.now().toString(36)}`); await addTree(r.root, r.head, dir);
+  try { return await scan(dir, { env, have, semgrepRules: rules() }); } finally { await removeTree(r.root, dir); }
+});
+handle('mix:audit', async (p) => { have ??= await installed(env); if (!Object.values(have).some(Boolean)) return null; return mixer().audit(picks(p), (d) => scan(d, { env, have, semgrepRules: rules() })); });
+
+handle('usage', (days) => usage({ days: Number(days) || 30, env }));
+
+handle('term:open', async ({ kind, cols, rows, resume, target, mine: own, tool }) => {
+  if (!['claude', 'codex', 'shell', 'shannon', 'shannon-setup', 'tool'].includes(kind)) throw new Error('Bad input');
+  let cwd = project?.root; let its = mineEnv();
+  let line = kind === 'shell' ? '' : kind;
+  if (resume) { // the page only sends an id; where it lives comes from the CLI's own log
+    const s = (await usage({ days: 30, env })).sessions.find((x) => x.id === resume && x.agent === kind);
+    if (!s) throw new Error('That session is gone.');
+    command(kind, { role: 'read', session: s.id }); // throws on a malformed id
+    if (!existsSync(s.cwd)) throw new Error('The folder of that session no longer exists.');
+    its = as(env, kind, s.config === path.join(os.homedir(), `.${kind}`) ? null : s.config); // the account it was made with
+    cwd = s.cwd; line = kind === 'claude' ? `claude --resume ${s.id}` : `codex resume ${s.id}`;
+  }
+  const typed = kind === 'tool' ? commandFor(str(tool, 40)) : ''; if (typed) line = ''; if (typed || kind === 'claude' || kind === 'codex') cwd ??= os.homedir(); // signing in needs no project
+  if (!cwd) throw new Error('Open a folder first.');
+  let extra = [];
+  if (kind === 'shannon-setup') line = 'npx --yes @keygraph/shannon@latest setup';
+  if (kind === 'shannon') { // it attacks for real: this computer only, and only with the owner's word
+    if (own !== true) throw new Error('Confirm that the app is yours first.'); const url = ownTarget(str(target, 300));
+    const q = (x) => `'${x.replace(/'/g, "''")}'`; if (win) line = `npx --yes '@keygraph/shannon@latest' start -u ${q(url)} -r ${q(cwd)}`; else { line = 'npx --yes @keygraph/shannon@latest start -u "$1" -r "$2"'; extra = ['sh', url, cwd]; }
+  }
+  const bin = win ? 'powershell.exe' : env.SHELL || '/bin/sh';
+  const args = win ? ['-NoLogo', ...(line ? ['-Command', line] : [])] : line ? ['-c', line, ...extra] : ['-l'];
+  const size = (n, d) => Math.max(2, Math.min(500, Math.floor(n) || d));
+  const t = pty.spawn(bin, args, { name: 'xterm-256color', cwd, env: its, cols: size(cols, 80), rows: size(rows, 24) });
+  const id = `t${t.pid}`; terms.set(id, t);
+  let wait = !!typed; // the command is typed but not started: pressing Enter is the user's part
+  t.onData((data) => { send('term', { id, data }); if (wait) { wait = false; setTimeout(() => { if (terms.has(id)) t.write(typed); }, 700); } });
+  t.onExit(() => { terms.delete(id); send('term', { id, exit: true }); });
+  return id;
+});
+on('term:write', (id, d) => terms.get(id)?.write(str(d, 1 << 20)));
+on('term:resize', (id, c, r) => { try { terms.get(id)?.resize(Math.max(2, c | 0), Math.max(2, r | 0)); } catch { /* it just closed */ } });
+on('term:close', (id) => { terms.get(id)?.kill(); terms.delete(id); });
+
+function open() {
+  w = new BrowserWindow({
+    width: 1440, height: 900, minWidth: 900, minHeight: 640, show: false, backgroundColor: '#0c0b0b', title: 'sadnjiqnd',
+    titleBarStyle: process.platform === 'darwin' ? 'hiddenInset' : 'default', autoHideMenuBar: true,
+    webPreferences: { preload: path.join(here, 'preload.cjs'), sandbox: true, contextIsolation: true, nodeIntegration: false, backgroundThrottling: false, additionalArguments: testing ? ['--sadnjiqnd-test'] : [] },
+  });
+  w.once('ready-to-show', () => w.show());
+  w.webContents.setWindowOpenHandler(({ url }) => { if (/^https:\/\//.test(url)) shell.openExternal(url); return { action: 'deny' }; });
+  w.webContents.on('will-navigate', (e) => e.preventDefault());
+  w.on('closed', () => { w = null; for (const t of terms.values()) t.kill(); terms.clear(); });
+  w.loadFile(page);
+}
+
+if (!app.requestSingleInstanceLock()) app.quit();
+else {
+  app.on('second-instance', () => { w?.show(); w?.focus(); });
+  app.whenReady().then(async () => {
+    if (!app.isPackaged) app.dock?.setIcon(path.join(here, '../build/icon.png'));
+    session.defaultSession.setPermissionRequestHandler((_, __, ok) => ok(false));
+    await rm(drops, { recursive: true, force: true }).catch(() => {}); await findPath();
+    const saved = await readFile(settings, 'utf8').then(JSON.parse).catch(() => null);
+    for (const a of Object.keys(KEY)) { const id = saved?.accounts?.[a]?.id; const x = id && (await accounts(a, env)).find((y) => y.id === id); if (x) pick[a] = { id: x.id, dir: x.dir }; }
+    if (saved?.project) {
+      const r = await inspect(saved.project).catch(() => null);
+      if (r?.ok) { project = { root: r.root, branch: r.branch, dirty: r.dirty, test: await testCommand(r.root) }; await rm(trees, { recursive: true, force: true }); await git(r.root, 'worktree', 'prune').catch(() => {}); }
+    }
+    open();
+  });
+  app.on('activate', () => { if (!w && app.isReady()) open(); });
+  app.on('window-all-closed', () => { if (process.platform !== 'darwin') app.quit(); });
+  let clean = false;
+  app.on('before-quit', (e) => { if (clean || !(run || duo)) return; e.preventDefault(); Promise.allSettled([drop(), duo?.close()]).finally(() => { clean = true; app.quit(); }); });
+}

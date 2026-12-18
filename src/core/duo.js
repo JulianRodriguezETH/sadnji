@@ -1,0 +1,78 @@
+// One terminal for both. Claude and Codex share a conversation and a working copy:
+// the first one acts, the second one sees it, corrects it or goes on from there.
+// Each turn is saved on its own branch, so nothing is lost and your folder waits.
+import path from 'node:path';
+import { Run } from './runner.js';
+import { NAMES } from './plan.js';
+import * as P from './prompts.js';
+import * as G from './git.js';
+import { slim } from './lean.js';
+import { borrow } from './mixer.js';
+
+const OTHER = { claude: 'codex', codex: 'claude' };
+
+export class Duo extends Run {
+  constructor(o) { super({ ...o, prompt: '', cables: [] }); this.log = []; this.seen = { claude: 0, codex: 0 }; this.links = []; this.here = o.here ?? { claude: true, codex: true }; }
+  get branch() { return `sadnjiqnd/together-${this.id}`; }
+  get dir() { return this.trees.duo; }
+
+  /** The shared copy is made on the first message, so opening the app touches nothing. */
+  ready() {
+    return (this.opening ??= (async () => {
+      const r = await G.inspect(this.project); if (!r.ok) throw new Error(r.error); this.repo = r; this.tip = r.head; const dir = path.join(this.treeRoot, `${this.id}-duo`); await G.addTree(r.root, r.head, dir); this.trees.duo = dir;
+      await G.git(dir, 'switch', '-c', this.branch); await borrow(r.root, dir); if (r.dirty) this.say({ type: 'note', text: `They start from your last commit. ${r.dirty} unsaved ${r.dirty === 1 ? 'change is' : 'changes are'} not included.` });
+    })().catch((e) => { this.opening = null; throw e; }));
+  }
+
+  /** "@claude ..." or "@codex ..." talks to one. Anything else goes to both. */
+  static to(text) { const m = text.match(/^\s*@(claude|codex)\b[\s,:]*/i); return m ? { only: m[1].toLowerCase(), text: text.slice(m[0].length).trim() } : { only: null, text: text.trim() }; }
+
+  async send(raw, files = []) {
+    if (this.going) throw new Error('They are still working.'); const { only, text } = Duo.to(raw); if (!text && !files.length) throw new Error('Write something first.'); if (only && !this.here[only]) throw new Error(`${NAMES[only]} is not installed on this computer.`);
+    const team = (only ? [only] : ['claude', 'codex']).filter((a) => this.here[a]); if (!team.length) throw new Error('Install Claude Code or Codex first.');
+    this.going = true; this.stopped = false;
+    try { await this.ready(); } catch (e) { this.going = false; this.say({ type: 'idle' }); throw e; }
+    this.log.push({ who: 'user', text, files }); this.dirs = [...new Set([...(this.dirs ?? []), ...files.map((f) => f.dir)])]; this.about = text || files[0].name; await this.turns(team);
+  }
+
+  /** The same message again for the one who could not answer, for example after signing in. */
+  async again(agent) {
+    if (this.going) throw new Error('They are still working.'); if (!OTHER[agent] || !this.here[agent]) throw new Error('Bad input'); const last = this.log.findLastIndex((n) => n.who === 'user'); if (last < 0 || this.seen[agent] > last) throw new Error('There is nothing left to answer.');
+    this.going = true; this.stopped = false; await this.turns([agent], this.log.slice(last).some((n) => n.who === OTHER[agent]));
+  }
+
+  async turns(team, late) {
+    const errors = [];
+    try {
+      for (const [i, agent] of team.entries()) {
+        if (this.stopped) break;
+        try {
+          const news = this.log.slice(this.seen[agent]); const images = news.flatMap((n) => n.files ?? []).flatMap((f) => (f.image ? [f.path] : f.pages ?? [])); const prompt = P.together({ me: NAMES[agent], other: this.here[OTHER[agent]] ? NAMES[OTHER[agent]] : null, first: !this.sessions[`${agent}:duo`], news, second: late || (i > 0 && errors.length < i) });
+          const at = this.log.length; const r = await this.ask(agent, 'duo', 'works', 'write', prompt, { images }); const d = await this.save(agent, this.about); this.seen[agent] = at + 1;
+          this.log.push({ who: agent, text: r.text, diff: d ? slim(d.text).text : '' }); this.say({ type: 'turn', agent, text: r.text, files: d?.files ?? [], add: d?.add ?? 0, del: d?.del ?? 0 });
+        } catch (e) { await this.save(agent, this.about).catch(() => {}); if (this.stopped) break; errors.push(e.message); this.say({ type: 'trouble', agent, text: e.message, out: /not (logged|signed) in|\/login|codex login|invalid api key|\b401\b|oauth token|unauthorized/i.test(e.message) }); }
+      }
+    } finally { this.going = false; this.say({ type: 'idle', stopped: this.stopped, branch: this.tip !== this.repo?.head ? this.branch : null }); }
+    if (errors.length === team.length) throw new Error('Nobody could answer.');
+  }
+
+  async save(who, text) {
+    const d = await G.diff(this.dir, this.tip); if (!d.files.length) return null;
+    await G.git(this.dir, 'commit', '-m', `${NAMES[who] ?? who}: ${text.split('\n')[0].slice(0, 60)}`); this.tip = (await G.git(this.dir, 'rev-parse', 'HEAD')).trim(); return d;
+  }
+
+  /** Both know about it from the next message on. */
+  link({ id, name, text, allow }) { if (this.links.some((l) => l.id === id)) return; this.links.push({ id, name }); this.log.push({ who: 'link', name, text }); if (allow) this.allow = [...(this.allow ?? []), allow]; }
+
+  /** Puts their work in the user's folder, only when asked. */
+  async merge() {
+    if (this.going) throw new Error('They are still working.'); if (!this.repo || this.tip === this.repo.head) throw new Error('There is nothing new to save.');
+    try { await G.git(this.repo.root, 'merge', '--no-edit', this.branch); } catch (e) { await G.git(this.repo.root, 'merge', '--abort').catch(() => {}); throw new Error(`Git could not combine it with your folder: ${e.message.split('\n')[0]} The work is safe on ${this.branch}.`); }
+    this.repo.head = this.tip;
+  }
+
+  /** A commit hook may have refused a turn. Closing must not lose that work, so it is written down anyway. */
+  async rescue() { const d = await G.diff(this.dir, this.tip); if (!d.files.length) return; const c = (await G.git(this.dir, 'commit-tree', await G.writeTree(this.dir), '-p', this.tip, '-m', 'Unsaved work from the shared terminal')).trim(); await G.git(this.dir, 'update-ref', `refs/heads/${this.branch}`, c); this.tip = c; }
+
+  async close() { this.stop(); while (this.going) await new Promise((r) => { setTimeout(r, 50); }); if (!this.trees.duo) return; await this.rescue().catch(() => {}); const empty = this.tip === this.repo.head; await this.cleanup(); if (empty) await G.git(this.repo.root, 'branch', '-D', this.branch).catch(() => {}); }
+}

@@ -1,0 +1,171 @@
+// Plays a patch with invented agents, using the same events as a real run.
+// Used by the web preview, and by the app before a project is open.
+import { plan } from '../core/plan.js';
+import { defaults, options } from '../core/fader.js';
+import { SHELF, commandFor } from '../core/tools.js';
+
+const DIFF = {
+  claude: `diff --git a/src/auth/login.js b/src/auth/login.js
+--- a/src/auth/login.js
++++ b/src/auth/login.js
+@@ -1,9 +1,16 @@
+ import { verify } from './password.js';
++import { limiter } from './limiter.js';
+ 
+ export async function login(req, res) {
+   const { email, password } = req.body;
++  const key = \`\${req.ip}:\${email.trim().toLowerCase()}\`;
++  const wait = await limiter.hit(key);
++  if (wait) {
++    res.set('Retry-After', String(wait));
++    return res.status(429).json({ error: 'Too many attempts' });
++  }
+   const user = await verify(email, password);
+   if (!user) return res.status(401).json({ error: 'Wrong email or password' });
++  await limiter.clear(key);
+   res.json({ token: user.sign() });
+ }
+diff --git a/src/auth/limiter.js b/src/auth/limiter.js
+new file mode 100644
+--- /dev/null
++++ b/src/auth/limiter.js
+@@ -0,0 +1,11 @@
++const MAX = 5;
++const WINDOW = 15 * 60;
++
++export const limiter = {
++  async hit(key) {
++    const n = await store.incr(key);
++    if (n === 1) await store.expire(key, WINDOW);
++    return n > MAX ? store.ttl(key) : 0;
++  },
++  clear: (key) => store.del(key),
++};`,
+  codex: `diff --git a/src/server.js b/src/server.js
+--- a/src/server.js
++++ b/src/server.js
+@@ -8,5 +8,12 @@
+ app.use(express.json());
+ 
+-app.post('/login', login);
++const loginLimit = rateLimit({
++  windowMs: 15 * 60 * 1000,
++  limit: 5,
++  skipSuccessfulRequests: true,
++});
++
++app.post('/login', loginLimit, login);
+ app.get('/health', (_, res) => res.send('ok'));`,
+};
+const stat = (t) => ({ text: t, add: (t.match(/^\+(?!\+\+)/gm) ?? []).length, del: (t.match(/^-(?!--)/gm) ?? []).length, files: [...t.matchAll(/^diff --git a\/(\S+)/gm)].map((m) => ({ file: m[1] })) });
+const WORK = {
+  builds: [['read', 'login.js'], ['search', 'rate limit'], ['read', 'server.js'], ['edit', 'limiter.js'], ['edit', 'login.js'], ['run', 'node --check src/auth/limiter.js'], ['edit', 'login.js']],
+  reviews: [['read', 'login.js'], ['read', 'limiter.js'], ['search', 'req.ip']],
+  fixes: [['read', 'login.js'], ['edit', 'login.js'], ['edit', 'limiter.js']],
+  merges: [['read', 'login.js'], ['read', 'server.js'], ['edit', 'login.js'], ['edit', 'limiter.js']],
+  finishes: [['read', 'limiter.js'], ['edit', 'limiter.js'], ['edit', 'login.js']],
+  compares: [['read', 'limiter.js'], ['edit', 'login.js']],
+};
+const TALK = { builds: 'I’ll look at how login works today, then add the limit.', reviews: 'Reading the change with fresh eyes.', fixes: 'That point is right. Fixing it.', merges: 'Their window logic is simpler, my key is safer. Taking both.', finishes: 'Good start. The reset after a good login is missing.', compares: 'Their version handles the proxy case. Bringing that over.' };
+const NOTE = 'src/auth/login.js: the limit is keyed by IP only, so a whole office behind one address locks itself out. Key it by IP and email.';
+
+// Two invented versions of one change. Claude's counts people but misses the proxy.
+// Codex's handles the proxy but locks out a whole office.
+const add = (f, t) => `diff --git a/${f} b/${f}\nnew file mode 100644\n--- /dev/null\n+++ b/${f}\n@@ -0,0 +1,${t.split('\n').length} @@\n${t.split('\n').map((l) => `+${l}`).join('\n')}\n`;
+const FILES = {
+  'src/auth/login.js': ['claude', DIFF.claude.split(/^(?=diff --git a\/src\/auth\/limiter)/m)[0]],
+  'src/auth/limiter.js': ['claude', `${DIFF.claude.slice(DIFF.claude.indexOf('diff --git a/src/auth/limiter'))}\n`],
+  'src/server.js': ['codex', `diff --git a/src/server.js b/src/server.js\n--- a/src/server.js\n+++ b/src/server.js\n@@ -3,5 +3,7 @@\n const app = express();\n \n+// behind a proxy, req.ip is the proxy unless we trust it\n+app.set('trust proxy', 1);\n app.use(express.json());\n`],
+  'src/routes.js': ['codex', `diff --git a/src/routes.js b/src/routes.js\n--- a/src/routes.js\n+++ b/src/routes.js\n@@ -1,5 +1,12 @@\n+import { rateLimit } from 'express-rate-limit';\n import { login } from './auth/login.js';\n \n-app.post('/login', login);\n+const perAddress = rateLimit({\n+  windowMs: 15 * 60 * 1000,\n+  limit: 5,\n+});\n+\n+app.post('/login', perAddress, login);\n`],
+};
+const TESTS = { claude: add('test/lockout.test.js', "test('one person\u2019s typos do not lock out the office', async () => {\n  await fail('ana@shop.co', 6);\n  assert.equal((await login('leo@shop.co')).status, 200);\n});"), codex: add('test/proxy.test.js', "test('counts the real address behind a proxy', async () => {\n  await fail('ana@shop.co', 6, { forwardedFor: '203.0.113.7' });\n  assert.equal((await login('ana@shop.co')).status, 429);\n});") };
+const STEMS = [...Object.entries(FILES).map(([file, [by, t]]) => ({ file, by, both: false, test: false, size: stat(t).add + stat(t).del })), { file: 'test/lockout.test.js', by: 'claude', test: true, size: 4 }, { file: 'test/proxy.test.js', by: 'codex', test: true, size: 4 }];
+const on = (p, f) => p[f] === FILES[f][0] || p[f] === 'both';
+const textOf = (p) => Object.keys(FILES).sort().filter((f) => on(p, f)).map((f) => FILES[f][1]).join('') + TESTS.claude + TESTS.codex;
+function judge(p) {
+  const [l, m, s, r] = ['src/auth/login.js', 'src/auth/limiter.js', 'src/server.js', 'src/routes.js'].map((f) => on(p, f)); const own = l && m;
+  const claude = own && !r; const codex = !(l && !m) && s && (r || own); return { suites: { claude, codex }, pass: claude && codex, output: l && !m ? 'Cannot find module ./limiter.js' : !claude ? 'one person’s typos do not lock out the office' : 'counts the real address behind a proxy' };
+}
+let demoStop = false; const wait = (ms) => new Promise((ok) => setTimeout(ok, ms));
+const FOUND = [
+  { tool: 'semgrep', sev: 'high', file: 'src/orders.js', line: 42, title: 'SQL is built by joining user input into the query.', id: 'sql-injection' },
+  { tool: 'gitleaks', sev: 'high', file: 'src/billing.js', line: 7, title: 'A Stripe secret key is written in the code.', id: 'stripe-access-token' },
+  { tool: 'osv-scanner', sev: 'high', file: 'package-lock.json', line: null, title: 'lodash 4.17.15: Command Injection in lodash', id: 'GHSA-35jh-r3h4-6jhm' },
+  { tool: 'semgrep', sev: 'medium', file: 'src/server.js', line: 19, title: 'Cookies are sent without the secure flag.', id: 'cookie-no-secure' },
+];
+const people = { claude: { on: 'default', list: [{ id: 'default', name: 'main', user: 'you@example.com' }, { id: '.claude-a', name: 'a', user: 'studio@example.com' }, { id: '.claude-b', name: 'b', user: 'work@example.com' }] }, codex: { on: 'default', list: [{ id: 'default', name: 'main', user: '' }, { id: '.codex-b', name: 'b', user: '' }] } };
+const got = { semgrep: true, gitleaks: true, 'osv-scanner': true };
+export const demoMix = (emit) => ({
+  secTools: async () => ({ have: { ...got } }), secScan: async () => { await wait(1800); return { ran: ['semgrep', 'gitleaks', 'osv-scanner'], failed: {}, findings: FOUND }; }, mixAudit: async () => { await wait(900); return { ran: ['semgrep'], added: [] }; },
+  mixLook: async (p) => textOf(p), mixCheck: async (p) => { await wait(420); return judge(p); }, mixStop: async () => { demoStop = true; }, mixClash: async () => { await wait(900); const body = (t) => t.split('\n').filter((l) => /^\+(?!\+\+)/.test(l)).map((l) => l.slice(1)).join('\n'); return [{ who: 'claude', judge: 'codex', fails: [{ name: 'counts the real address behind a proxy', file: 'test/proxy.test.js', code: body(TESTS.codex) }] }, { who: 'codex', judge: 'claude', fails: [{ name: 'one person’s typos do not lock out the office', file: 'test/lockout.test.js', code: body(TESTS.claude) }] }]; },
+  mixBest: async () => {
+    demoStop = false; const code = STEMS.filter((s) => !s.test); let all = [{}]; for (const s of code) all = all.flatMap((q) => options(s).map((o) => ({ ...q, [s.file]: o }))); const w = (p) => code.reduce((n, s) => n + (on(p, s.file) ? s.size : 0), 0); all.sort((a, b) => w(a) - w(b)); let top = null; let passed = 0;
+    for (let i = 0; i < all.length; i++) { await wait(190); if (demoStop) throw new Error('Stopped'); const r = judge(all[i]); if (r.pass) { passed++; top ??= all[i]; } emit({ type: 'mixing', i: i + 1, of: all.length, pick: all[i], suites: r.suites, pass: r.pass }); }
+    return { pick: top, ...judge(top), passed, tried: all.length, total: all.length };
+  },
+});
+
+export function playDemo({ cables, rounds }, emit) {
+  const p = plan(cables, { rounds }); let dead = false; const timers = new Set();
+  const id = 'demo'; const say = (e) => { if (!dead) emit({ run: id, at: Date.now(), ...e }); };
+  const nap = (ms) => new Promise((ok) => { const t = setTimeout(() => { timers.delete(t); ok(); }, ms); timers.add(t); });
+  const work = async (agent, lane, verb) => {
+    say({ type: 'begin', agent, lane, verb }); await nap(500); say({ type: 'agent', agent, lane, kind: 'text', text: TALK[verb] });
+    for (const [tool, target] of WORK[verb]) { await nap(330 + Math.random() * 700); say({ type: 'agent', agent, lane, kind: 'tool', tool, target }); }
+    await nap(500); say({ type: 'agent', agent, lane, kind: 'end', ok: true, tokens: { input: 5200 + Math.floor(Math.random() * 4000), cached: 21000, output: 700 + Math.floor(Math.random() * 900) } });
+    say({ type: 'finish', agent, lane, verb, ok: true });
+  };
+  const VERB = { build: 'builds', fuse: 'merges', learn: 'compares', finish: 'finishes' };
+  const step = async (s) => {
+    if (s.op === 'loop') {
+      for (let i = 1; i <= s.max; i++) {
+        await work(s.agent, s.lane, 'reviews'); const ok = i === Math.min(2, s.max);
+        say({ type: 'verdict', agent: s.agent, round: i, max: s.max, verdict: ok ? 'APPROVED' : 'CHANGES', text: ok ? 'The key now covers shared addresses and the counter resets after a good login. Nothing left to fix.' : NOTE });
+        if (ok) return; await work(s.builder, s.lane, 'fixes');
+      }
+    } else if (s.op === 'test') {
+      const t = async (pass) => { say({ type: 'begin', agent: 'test', verb: 'tests' }); await nap(2200); say({ type: 'finish', agent: 'test', verb: 'tests', ok: pass }); say({ type: 'tested', lane: s.lane, pass, output: pass ? '14 passed' : '1 failed: returns 429 after five attempts' }); };
+      if (s.back) { await t(false); await work(s.agent, s.lane, 'fixes'); } await t(true); tested = true;
+    } else await work(s.agent, s.lane, VERB[s.op]);
+  };
+  let tested = false;
+  (async () => {
+    say({ type: 'run', mode: p.mode, say: p.say });
+    for (const g of p.groups) { await Promise.all(g.map(step)); if (dead) return; await nap(350); }
+    const one = p.finals.length === 1;
+    const side = (l) => stat(textOf(defaults(STEMS, l === 'claude' ? 0 : 1)).replace(TESTS[l === 'claude' ? 'codex' : 'claude'], ''));
+    say({ type: 'done', stems: one ? null : STEMS, lanes: p.finals.map((l) => ({ lane: l, ...(one ? stat(DIFF.claude) : side(l)), tests: tested ? 'pass' : null })) });
+  })();
+  return { id, stop() { say({ type: 'failed', stopped: true, error: 'Stopped' }); dead = true; timers.forEach(clearTimeout); } };
+}
+
+export function demoUsage() {
+  const r = ((s) => () => (s = (s * 16807) % 2147483647) / 2147483647)(77); const now = Date.now(); const key = (t) => new Date(t).toLocaleDateString('sv');
+  const P = [['shop-api', ['Add rate limiting to login', 'Fix the currency rounding bug', 'Split the checkout service']], ['portfolio', ['New project page', 'Compress images on build']], ['synth-lab', ['Euclidean sequencer', 'WAV export', 'MIDI clock drift']], ['dotfiles', ['Clean zsh startup']]];
+  const sessions = P.flatMap(([cwd, ts], i) => ts.flatMap((title, j) => ['claude', 'codex'].filter((_, k) => (i + j + k) % 3 || j === 0).map((agent) => {
+    const days = {}; let tokens = 0; const start = 2 + Math.floor(r() * 24); for (let d = 0; d < 5; d++) { const n = Math.floor(2e5 + r() * 2.6e6); days[key(now - Math.max(0, start - d) * 864e5)] = n; tokens += n; }
+    return { agent, id: `demo-${agent}-${i}-${j}`, cwd: `/demo/${cwd}`, title, last: now - Math.max(0, start - 4) * 864e5, days, tokens, models: { [agent === 'claude' ? 'Claude model' : 'Codex model']: { input: tokens * 0.14, cached: tokens * 0.8, output: tokens * 0.06 } } };
+  })));
+  return { days: 30, sessions: sessions.sort((a, b) => b.last - a.last) };
+}
+
+// Stands in for the bridge in preload.cjs when there is no desktop app.
+export function webApi() {
+  const on = { run: () => {}, term: () => {} }; let n = 0;
+  return {
+    web: true, ...demoMix((e) => on.run(e)), info: async () => ({ platform: 'web', agents: { claude: { found: true }, codex: { found: true } } }),
+    onRun: (f) => { on.run = f; }, onTerm: (f) => { on.term = f; }, usage: async () => demoUsage(),
+    agentGet: async () => ({}), accList: async () => people, accPick: async (a, id) => { people[a].on = id; return people; }, accAdd: async (a, name) => { people[a].list.push({ id: `.${a}-${name}`, name, user: '' }); people[a].on = `.${a}-${name}`; return people; },
+    fileTake: async (f) => ({ id: ++n, name: f.name, size: f.size, image: f.type.startsWith('image/'), path: `/Users/you/${f.name}` }),
+    onInstall: (f) => { on.install = f; }, onDuo: (f) => { on.duo = f; }, hubAbout: async () => '', duoStop: () => { on.halt = true; }, duoMerge: async () => 'main',
+    duoLink: async (id) => { const t = SHELF.find((x) => x.id === id); for (const line of [...(t?.get && !got[id] ? ['Installing it', 'Checking the files'] : []), 'Reading what it does', 'Telling Claude and Codex']) { on.install?.({ id, line }); await wait(650); } got[id] = true; return true; },
+    duoSend: async (text) => { // a preview: nobody is really there, and it says so
+      on.halt = false; const only = text.match(/^\s*@(claude|codex)/i)?.[1].toLowerCase(); const play = { claude: [['read', 'README.md'], ['edit', 'login.js'], 'This is a preview, so I am not really here. In the app I would read your project, make the change and tell you what I did.', [{ file: 'login.js' }]], codex: [['read', 'login.js'], ['run', 'npm test'], 'I would go next: check that change, run your tests and fix what does not hold. You write once and we take turns on the same copy.', []] };
+      for (const a of only ? [only] : ['claude', 'codex']) { const [x, y, say, files] = play[a]; on.duo({ type: 'begin', agent: a }); for (const [tool, target] of [x, y]) { await wait(900); if (on.halt) { on.duo({ type: 'idle', stopped: true }); return; } on.duo({ type: 'agent', agent: a, kind: 'tool', tool, target }); } await wait(900); on.duo({ type: 'turn', agent: a, text: say, files, add: files.length ? 12 : 0, del: files.length ? 3 : 0 }); }
+      on.duo({ type: 'idle', branch: only === 'codex' ? null : 'sadnjiqnd/together-preview' });
+    },
+    hubList: async () => ({ at: null, info: {}, rising: [] }), hubSearch: async (q) => { const w = q.toLowerCase().split(/\s+/); return SHELF.filter((t) => w.some((x) => `${t.name} ${t.does} ${t.in} ${t.repo}`.toLowerCase().includes(x))).sort((a, b) => b.stars - a.stars); },
+    termOpen: async ({ kind, tool }) => { const id = `t${++n}`; setTimeout(() => on.term({ id, data: `\x1b[1m${tool ?? kind}\x1b[0m\r\n\x1b[90mThis is the web preview. In the app, a real terminal opens here.\x1b[0m\r\n\r\n$ ${kind === 'tool' ? commandFor(tool) : ''}` }), 60); return id; },
+    termWrite: (id, d) => on.term({ id, data: d === '\r' ? '\r\n$ ' : d === '\x7f' ? '\b \b' : d }), termResize() {}, termClose() {},
+  };
+}

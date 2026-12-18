@@ -1,0 +1,102 @@
+{
+  "name": "sadnjiqnd",
+  "version": "0.16.3",
+  "description": "A mixing desk for Claude Code and Codex. Blend both versions of a change with a crossfader, each one tested against the other's tests.",
+  "main": "src/main.js",
+  "scripts": {
+    "postinstall": "node scripts/fix-pty.js",
+    "build": "node scripts/build.js",
+    "start": "npm run build && electron .",
+    "test": "node --test test/*.test.js",
+    "test:app": "npm run build && node test/app.e2e.js",
+    "measure": "MEASURE=1 npm run build && electron .",
+    "web": "node scripts/build.js --web",
+    "dist": "npm run build && electron-builder --publish never",
+    "app": "npm run build && electron-builder --mac dir --publish never"
+  },
+  "keywords": [
+    "claude-code",
+    "codex",
+    "coding-agents",
+    "electron",
+    "liquid-glass"
+  ],
+  "author": "JulianRodriguezETH",
+  "license": "MIT",
+  "devDependencies": {
+    "@fontsource-variable/jetbrains-mono": "^5.3.1",
+    "@fontsource/tomorrow": "^5.3.1",
+    "@fontsource/turret-road": "^5.3.1",
+    "@fontsource/vt323": "^5.3.1",
+    "@xterm/addon-fit": "^0.11.0",
+    "@xterm/xterm": "^6.0.0",
+    "electron": "^45.8.2",
+    "electron-builder": "^26.18.0",
+    "esbuild": "^0.28.2",
+    "playwright-core": "^1.66.1"
+  },
+  "dependencies": {
+    "node-pty": "^1.1.0"
+  },
+  "type": "module",
+  "productName": "sadnjiqnd",
+  "private": true,
+  "engines": {
+    "node": ">=22"
+  },
+  "homepage": "https://github.com/JulianRodriguezETH/sadnjiqnd",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/JulianRodriguezETH/sadnjiqnd.git"
+  },
+  "build": {
+    "appId": "com.aeis.sadnjiqnd",
+    "productName": "sadnjiqnd",
+    "files": [
+      "src/**",
+      "dist/**",
+      "!src/ui/**",
+      "!node_modules/node-pty/{deps,src,third_party}/**",
+      "!**/*.pdb"
+    ],
+    "asarUnpack": [
+      "node_modules/node-pty/**"
+    ],
+    "npmRebuild": false,
+    "directories": {
+      "output": "release"
+    },
+    "mac": {
+      "target": [
+        "dmg",
+        "zip"
+      ],
+      "category": "public.app-category.developer-tools",
+      "icon": "build/icon.icns",
+      "identity": "-",
+      "extendInfo": {
+        "NSDocumentsFolderUsageDescription": "So Claude and Codex can work in the folder you choose.",
+        "NSDownloadsFolderUsageDescription": "So Claude and Codex can work in the folder you choose.",
+        "NSDesktopFolderUsageDescription": "So Claude and Codex can work in the folder you choose."
+      },
+      "hardenedRuntime": false
+    },
+    "win": {
+      "target": [
+        "nsis"
+      ],
+      "icon": "build/icon.png"
+    },
+    "linux": {
+      "target": [
+        "AppImage"
+      ],
+      "category": "Development",
+      "icon": "build/icon.png"
+    },
+    "publish": {
+      "provider": "github",
+      "releaseType": "draft"
+    }
+  }
+}

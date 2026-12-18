@@ -1,0 +1,152 @@
+<p align="center"><img src="docs/banner.gif" width="100%" alt="sadnjiqnd: a hooded figure drawn in letters, with a green cape and a yellow one moving in the wind"></p>
+
+<h3 align="center">Claude Code and Codex build the same thing apart.<br>sadnjiqnd looks for the mix of both that passes every test.</h3>
+
+<p align="center"><a href="#run-it">Run it</a> &nbsp;·&nbsp; <a href="#the-mixer">The mixer</a> &nbsp;·&nbsp; <a href="#one-terminal-for-both">One terminal</a> &nbsp;·&nbsp; <a href="#security-is-the-third-judge">Security</a> &nbsp;·&nbsp; <a href="README.es.md">Español</a></p>
+
+![The mixer after finding the one blend that passes every test](docs/mix.jpg)
+
+## One terminal for both
+
+![One terminal with a message, Claude's answer and Codex's answer below it](docs/terminals.jpg)
+
+It is the first thing you see. Write once: Claude goes first, then Codex sees the answer and the change, fixes what is wrong and carries on. Start a message with `@claude` or `@codex` to talk to only one.
+
+Drop or paste a picture or a file and you see it right there; click to see it big. Both get a copy, so your original stays as it was. In a terminal with Claude alone, point at `[Image #3]` and the picture comes up.
+
+- **One working copy.** They take turns on the same copy of your project, so they never step on each other. Your folder does not change while they work.
+- **Nothing is lost.** Every turn is a commit on a branch called `sadnjiqnd/together-…`. **Save to my folder** merges it into your current branch.
+- **Any account.** Click **Claude** or **Codex** to choose which login it uses. The app finds the ones on this computer (`~/.claude`, `~/.claude-work`, `~/.codex-b`…), and you can add another and sign in. It reads the account name, never the keys.
+- **Nothing is sent twice.** Each one gets only what it has not seen yet. A message to both costs tokens on both accounts.
+
+## The mixer
+
+A model is a poor judge of its own work. So both agents write the change **and** the tests for it, without seeing each other. The mixer then treats every changed file as a track:
+
+- **Slide the fader** from all Claude to all Codex. Files cross over one at a time, and green and yellow show who wrote each line. If both edited different parts of one file, git can keep both.
+- **Every blend is tested twice**, once against Claude's tests and once against Codex's. Two lamps tell you which ones hold.
+- **Best mix** tries up to 32 combinations and keeps the smallest one that passes everything. Sometimes neither version passes alone and one blend of the two does.
+- **Clash** shows where they disagree: the tests from one that the other's version does not pass.
+- **Blind pick** shows both versions without saying who wrote them. You choose, and find out at the end whose work you prefer. The count stays on your computer.
+- **Save to my folder** merges the mix into your current branch.
+
+Mixing is git and your own test command. No model is called, so it costs no tokens.
+
+## The dashboard
+
+![The ranking with one project open beside it](docs/dashboard.jpg)
+
+One list, best rated first: 28 open source projects for pentest, defense, agents and learning, ranked by GitHub stars. While it is open, the list is refreshed from GitHub every ten minutes. Rows move when the ranking changes, and popular projects on the topics `pentesting` and `claude-code` join on their own. Your week (tokens, sessions, security findings) sits on top.
+
+- **Pick one** to read what it is in plain words.
+- **Link to both** installs it if it has to ([Homebrew](https://brew.sh) for programs, the [skills](https://github.com/vercel-labs/skills) installer for skills) and tells Claude and Codex what it is and how to use it. From your next message on, both know it.
+- **Run it** opens a terminal with the command typed. Attacks never start by themselves, and the agents are told not to start them: you press Enter.
+- **Scan** and **Pentest my app** are already part of the app, see below.
+- **Search GitHub** finds any other public project, and you can link that too.
+
+On Windows, programs that need Homebrew have to be installed by hand. The skills installer checks public audits on skills.sh and sends the name of the skill there. Being on this list is not a review. Read a project before you run it, and only test apps you own or have permission to test.
+
+## Security is the third judge
+
+Security stays locked until you link one pentest or defence tool from the dashboard to your project. Press it before that and it shows which ones. Once linked, Claude and Codex know the tool and can use it.
+
+![Security locked: the list shows only the tools that open it](docs/locked.jpg)
+
+Code that works can still open a hole. The Security view runs open source scanners you already have on a clean copy of your last commit:
+
+| Scanner | Looks for |
+|---|---|
+| [Semgrep](https://github.com/semgrep/semgrep) | Bugs in your code |
+| [Gitleaks](https://github.com/gitleaks/gitleaks) | Keys left in files |
+| [OSV-Scanner](https://github.com/google/osv-scanner) | Vulnerable packages |
+| [Trivy](https://github.com/aquasecurity/trivy) | Packages and setup |
+
+![Four findings, each with a Fix button](docs/security.jpg)
+
+- **Fix** turns a finding into a job: one agent fixes it, the other checks.
+- **In the mixer**, a blend that passes its tests is scanned too, and you are told only about what it adds.
+- **Secrets stay out.** The app reads where a key is, never the key.
+
+**Pentest my app** opens [Shannon](https://github.com/KeygraphHQ/shannon) in a terminal. It attacks a running app for real, so this app only points it at your own computer (`localhost`, `*.localhost`, `*.test`) and only after you confirm the app is yours and not production. It needs Docker, its own setup and API credit. Shannon is a separate program under AGPL-3.0 and none of it ships here.
+
+## Four ways to work
+
+Drag the cables to change who does what. The sentence at the top always says what will happen.
+
+| Way | What happens |
+|---|---|
+| **Mix** | Both build apart. The best mix is found, and you can adjust it. |
+| **Relay** | One builds. The other reviews and sends it back until it passes, or the rounds run out. |
+| **Fuse** | Both build apart. One of them merges both versions. |
+| **Handoff** | One starts, the other finishes on the same files. |
+
+![The Mixer while both are building](docs/patch.jpg)
+
+## Your files stay yours
+
+- Every agent works in its own git worktree. Your folder is not touched.
+- Keeping a result makes a branch. Merging it is up to you.
+- Reviewers get read access only. The app never turns off either CLI's own permissions or sandbox.
+- It uses the CLIs you already have, signed in the way you already are. It never sees your keys and has no server. The one request it makes by itself is to GitHub, for the star counts in the dashboard, at most every ten minutes and only while it is open. Semgrep downloads its rules from its own registry.
+
+Some limits to know about. Tests run on your machine with your permissions, on code an agent wrote. A mix is only as good as its tests: passing means no test failed, not that nothing is wrong. To run tests, the app copies `node_modules`, `.venv` or `vendor` from your folder into a temporary one, except on Windows, where the test command has to install them. And the agents start from your last commit, so uncommitted work is not included.
+
+## Built to spend fewer tokens
+
+Two models cost more than one, so the app is careful about what it sends:
+
+- After the first round, a reviewer sees its open points and what changed since, not the whole diff again.
+- Lockfiles, build output and binary files are named, not sent. Very long files are shortened, with a note on where to read the rest.
+- Test logs are cut down to the failures and the end.
+- Claude reviewers start without MCP servers.
+- A run stops as soon as the reviewer approves.
+
+Relay and Handoff are the cheapest. Mix and Fuse build everything twice, but Mix then combines the two without calling a model.
+
+## The figure
+
+The hooded figure is drawn in letters by a small shader, and it is also a status light. The wind in its capes is how busy things are, the green cape lights up with Claude, the yellow one with Codex, and it flares when something passes. It is an original character. `art/figure/` has the code that models it.
+
+## Also inside
+
+- **Plain terminals.** Claude, Codex or a shell on their own, next to the shared one.
+- **Usage.** Tokens per day from both CLIs, read from logs on your computer, and your recent sessions with a button to continue each one.
+
+## Run it
+
+You need [Node 22+](https://nodejs.org), git, and both CLIs signed in:
+
+```sh
+npm install -g @anthropic-ai/claude-code @openai/codex   # or use the button in the app
+claude   # sign in once
+codex    # sign in once
+```
+
+Then:
+
+```sh
+git clone https://github.com/JulianRodriguezETH/sadnjiqnd.git
+cd sadnjiqnd
+npm install
+npm start
+```
+
+**On a Mac**, download the code and double-click `install.command`. It makes `sadnjiqnd.app` on your own computer, puts it in Applications and opens it. Run it again after an update. To try it without installing, double-click `start.command`.
+
+It was built and used on a Mac with Apple silicon. The tests also run on Linux and Windows, but the app itself has had little real use there, so expect rough edges and please open an issue.
+
+## Work on it
+
+```sh
+npm test          # the engine, with fake CLIs and real git
+npm run test:app  # drives the real desktop app
+npm run measure   # the app with a frame counter in the corner
+npm run web       # the demo as one HTML file in web/
+npm run dist      # installers in release/
+```
+
+`src/core` turns cables into steps and runs them, and `src/core/mixer.js` does the mixing. `src/ui` is the interface. `src/main.js` joins both. `art/` holds the programs that make the background, the figure and the app icon. The mixer's frame, its knob, the round run button and the small red icons were drawn with Kling AI from briefs written for this app, then cut or traced by the scripts there.
+
+## License
+
+MIT. An independent project, not affiliated with Anthropic or OpenAI. Fonts: Turret Road, Tomorrow, VT323 and JetBrains Mono, under the SIL Open Font License.

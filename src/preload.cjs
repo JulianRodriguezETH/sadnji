@@ -1,0 +1,12 @@
+const { contextBridge, ipcRenderer: ipc, webUtils } = require('electron');
+const call = (n) => (...a) => ipc.invoke(n, ...a);
+contextBridge.exposeInMainWorld('bridge', {
+  info: call('info'), pickProject: call('pick'), run: call('run'), stop: call('stop'), keep: call('keep'), discard: call('discard'),
+  mixLook: call('mix:look'), mixCheck: call('mix:check'), mixBest: call('mix:best'), mixStop: call('mix:stop'), mixSave: call('mix:save'), mixClash: call('mix:clash'),
+  hubList: call('hub:list'), hubSearch: call('hub:search'), agentGet: call('agent:get'), accList: call('acc:list'), accPick: call('acc:pick'), accAdd: call('acc:add'), duoSend: call('duo:send'), duoStop: call('duo:stop'), duoAgain: call('duo:again'), duoMerge: call('duo:merge'), duoLink: call('duo:link'), onDuo: (f) => ipc.on('duo', (_, e) => f(e)), hubAbout: call('hub:about'), secTools: call('sec:tools'), secScan: call('sec:scan'), mixAudit: call('mix:audit'),
+  fileTake: (file, bytes, look) => { const p = webUtils.getPathForFile(file); return ipc.invoke('file:take', p, p ? null : bytes, file.name, look); },
+  usage: call('usage'), termOpen: call('term:open'),
+  termWrite: (id, d) => ipc.send('term:write', id, d), termResize: (id, c, r) => ipc.send('term:resize', id, c, r), termClose: (id) => ipc.send('term:close', id),
+  onRun: (f) => ipc.on('run', (_, e) => f(e)), onTerm: (f) => ipc.on('term', (_, e) => f(e)), onInstall: (f) => ipc.on('install', (_, e) => f(e)),
+  test: process.argv.includes('--sadnjiqnd-test'),
+});
