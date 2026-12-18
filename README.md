@@ -2,7 +2,7 @@
 
 <h3 align="center">Claude Code and Codex build the same thing apart.<br>sadnji looks for the mix of both that passes every test.</h3>
 
-<p align="center"><a href="#run-it">Run it</a> &nbsp;·&nbsp; <a href="#the-mixer">The mixer</a> &nbsp;·&nbsp; <a href="#one-terminal-for-both">One terminal</a> &nbsp;·&nbsp; <a href="#security-is-the-third-judge">Security</a> &nbsp;·&nbsp; <a href="README.es.md">Español</a></p>
+<p align="center"><a href="https://github.com/JulianRodriguezETH/sadnji/releases/latest"><b>Download</b></a> &nbsp;·&nbsp; <a href="#get-it">Get it</a> &nbsp;·&nbsp; <a href="#the-mixer">The mixer</a> &nbsp;·&nbsp; <a href="#one-terminal-for-both">One terminal</a> &nbsp;·&nbsp; <a href="#security-is-the-third-judge">Security</a> &nbsp;·&nbsp; <a href="README.es.md">Español</a></p>
 
 ![The mixer after finding the one blend that passes every test](docs/mix.jpg)
 
@@ -112,17 +112,24 @@ The hooded figure is drawn in letters by a small shader, and it is also a status
 - **Plain terminals.** Claude, Codex or a shell on their own, next to the shared one.
 - **Usage.** Tokens per day from both CLIs, read from logs on your computer, and your recent sessions with a button to continue each one.
 
-## Run it
+## Get it
 
-You need [Node 22+](https://nodejs.org), git, and both CLIs signed in:
+[**Download the latest version**](https://github.com/JulianRodriguezETH/sadnji/releases/latest) and pick the file for your computer:
 
-```sh
-npm install -g @anthropic-ai/claude-code @openai/codex   # or use the button in the app
-claude   # sign in once
-codex    # sign in once
-```
+| Computer | File | The first time |
+|---|---|---|
+| Mac with Apple silicon | `mac-arm64.dmg` | Drag it to Applications and open it. macOS stops it because it is not signed by Apple yet: go to **System Settings, Privacy & Security** and press **Open Anyway**. |
+| Mac with Intel | `mac-x64.dmg` | The same. |
+| Windows 10 or 11 | `windows-x64.exe` | If SmartScreen appears, press **More info**, then **Run anyway**. |
+| Linux | `linux-x86_64.AppImage` | Make it executable and open it. |
 
-Then:
+GitHub builds these files from the code in this repository, and `SHA256SUMS.txt` lets you check them. You also need [git](https://git-scm.com), and [Claude Code](https://code.claude.com/docs/en/setup) and [Codex](https://github.com/openai/codex) installed and signed in. The app can install both for you if you have [Node](https://nodejs.org).
+
+It was built and used on a Mac with Apple silicon. Every version is opened and checked automatically on Mac (Apple silicon), Windows and Linux, but it has had little real use outside the Mac, so please open an issue if something fails.
+
+### From the code
+
+You need [Node 22+](https://nodejs.org) and git.
 
 ```sh
 git clone https://github.com/JulianRodriguezETH/sadnji.git
@@ -131,9 +138,7 @@ npm install
 npm start
 ```
 
-**On a Mac**, download the code and double-click `install.command`. It makes `sadnji.app` on your own computer, puts it in Applications and opens it. Run it again after an update. To try it without installing, double-click `start.command`.
-
-It was built and used on a Mac with Apple silicon. The tests also run on Linux and Windows, but the app itself has had little real use there, so expect rough edges and please open an issue.
+On a Mac you can double-click `install.command` instead. It makes the app on your own computer, so macOS does not stop it, puts it in Applications and opens it.
 
 ## Work on it
 
@@ -143,6 +148,7 @@ npm run test:app  # drives the real desktop app
 npm run measure   # the app with a frame counter in the corner
 npm run web       # the demo as one HTML file in web/
 npm run dist      # installers in release/
+npm run test:packaged -- <program>   # opens a packaged app and checks it
 ```
 
 `src/core` turns cables into steps and runs them, and `src/core/mixer.js` does the mixing. `src/ui` is the interface. `src/main.js` joins both. `art/` holds the programs that make the background, the figure and the app icon. The mixer's frame, its knob, the round run button and the small red icons were drawn with Kling AI from briefs written for this app, then cut or traced by the scripts there.

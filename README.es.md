@@ -2,7 +2,7 @@
 
 <h3 align="center">Claude Code y Codex construyen lo mismo por separado.<br>sadnji busca la mezcla de los dos que pase todas las pruebas.</h3>
 
-<p align="center"><a href="#usarlo">Usarlo</a> &nbsp;·&nbsp; <a href="#la-mezcladora">La mezcladora</a> &nbsp;·&nbsp; <a href="README.md">English</a></p>
+<p align="center"><a href="https://github.com/JulianRodriguezETH/sadnji/releases/latest"><b>Descargar</b></a> &nbsp;·&nbsp; <a href="#usarlo">Usarlo</a> &nbsp;·&nbsp; <a href="#la-mezcladora">La mezcladora</a> &nbsp;·&nbsp; <a href="README.md">English</a></p>
 
 ![La mezcladora con la única mezcla que pasa todas las pruebas](docs/mix.jpg)
 
@@ -74,7 +74,20 @@ Ten en cuenta que las pruebas corren en tu equipo con tus permisos, sobre códig
 
 ## Usarlo
 
-Necesitas [Node 22 o superior](https://nodejs.org), git y los dos CLIs con la sesión iniciada.
+[**Descarga la última versión**](https://github.com/JulianRodriguezETH/sadnji/releases/latest) y elige el archivo de tu equipo:
+
+| Equipo | Archivo | La primera vez |
+|---|---|---|
+| Mac con Apple silicon | `mac-arm64.dmg` | Arrástrala a Aplicaciones y ábrela. macOS la detiene porque todavía no está firmada por Apple: entra a **Ajustes del Sistema, Privacidad y seguridad** y pulsa **Abrir igualmente**. |
+| Mac con Intel | `mac-x64.dmg` | Igual. |
+| Windows 10 u 11 | `windows-x64.exe` | Si aparece SmartScreen, pulsa **Más información** y **Ejecutar de todas formas**. |
+| Linux | `linux-x86_64.AppImage` | Dale permiso de ejecución y ábrela. |
+
+GitHub construye estos archivos con el código de este repositorio, y `SHA256SUMS.txt` sirve para comprobarlos. También necesitas [git](https://git-scm.com), y [Claude Code](https://code.claude.com/docs/en/setup) y [Codex](https://github.com/openai/codex) instalados y con la sesión iniciada. La app puede instalar los dos si tienes [Node](https://nodejs.org).
+
+Se hizo y se usa en un Mac con Apple silicon. Cada versión se abre y se revisa sola en Mac (Apple silicon), Windows y Linux, pero fuera del Mac se ha usado poco: si algo falla, abre un issue.
+
+### Desde el código
 
 ```sh
 git clone https://github.com/JulianRodriguezETH/sadnji.git
@@ -83,8 +96,6 @@ npm install
 npm start
 ```
 
-**En Mac**, descarga el código y haz doble clic en `install.command`. Arma `sadnji.app` en tu propio equipo, la pone en Aplicaciones y la abre. Vuelve a abrirlo cuando actualices. Para probarla sin instalar, usa `start.command`.
-
-Se hizo y se usa en un Mac con Apple silicon. Las pruebas también corren en Linux y Windows, pero ahí la app se ha usado poco: si algo falla, abre un issue.
+En Mac puedes hacer doble clic en `install.command`: arma la app en tu propio equipo, la pone en Aplicaciones y la abre.
 
 Licencia MIT. Proyecto independiente, sin relación con Anthropic ni OpenAI.
