@@ -1,6 +1,6 @@
 {
   "name": "sadnji",
-  "version": "0.17.0",
+  "version": "0.17.1",
   "description": "A mixing desk for Claude Code and Codex. Blend both versions of a change with a crossfader, each one tested against the other's tests.",
   "main": "src/main.js",
   "scripts": {
@@ -12,7 +12,8 @@
     "measure": "MEASURE=1 npm run build && electron .",
     "web": "node scripts/build.js --web",
     "dist": "npm run build && electron-builder --publish never",
-    "app": "npm run build && electron-builder --mac dir --publish never"
+    "app": "npm run build && electron-builder --mac dir --publish never",
+    "test:packaged": "node test/smoke.js"
   },
   "keywords": [
     "claude-code",
@@ -68,8 +69,7 @@
     },
     "mac": {
       "target": [
-        "dmg",
-        "zip"
+        "dmg"
       ],
       "category": "public.app-category.developer-tools",
       "icon": "build/icon.icns",
@@ -79,24 +79,26 @@
         "NSDownloadsFolderUsageDescription": "So Claude and Codex can work in the folder you choose.",
         "NSDesktopFolderUsageDescription": "So Claude and Codex can work in the folder you choose."
       },
-      "hardenedRuntime": false
+      "hardenedRuntime": false,
+      "artifactName": "sadnji-${version}-mac-${arch}.${ext}"
     },
     "win": {
       "target": [
         "nsis"
       ],
-      "icon": "build/icon.png"
+      "icon": "build/icon.png",
+      "artifactName": "sadnji-${version}-windows-${arch}.${ext}"
     },
     "linux": {
       "target": [
         "AppImage"
       ],
       "category": "Development",
-      "icon": "build/icon.png"
+      "icon": "build/icon.png",
+      "artifactName": "sadnji-${version}-linux-${arch}.${ext}"
     },
-    "publish": {
-      "provider": "github",
-      "releaseType": "draft"
+    "dmg": {
+      "title": "sadnji"
     }
   }
 }

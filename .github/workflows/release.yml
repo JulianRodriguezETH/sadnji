@@ -1,0 +1,51 @@
+# A tag like v0.17.1 builds the app for each system, opens it to check that it works, and leaves a draft release
+name: release
+on:
+  push:
+    tags: ['v*']
+permissions:
+  contents: read
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: macos-latest, make: --mac dmg --arm64 --x64, app: release/mac-arm64/sadnji.app/Contents/MacOS/sadnji }
+          - { os: windows-latest, make: --win nsis --x64, app: release/win-unpacked/sadnji.exe }
+          - { os: ubuntu-latest, make: --linux AppImage --x64, app: release/linux-unpacked/sadnji, with: xvfb-run -a -s "-screen 0 1440x900x24" }
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npm test
+      - run: npm run build
+      - run: npx electron-builder ${{ matrix.make }} --publish never
+      - run: mkdir shots
+      - name: Open the packaged app
+        run: ${{ matrix.with }} node test/smoke.js ${{ matrix.app }}
+        env: { SHOTS: shots }
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: "shots-${{ matrix.os }}", path: shots }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: app-${{ matrix.os }}
+          if-no-files-found: error
+          path: |
+            release/*.dmg
+            release/*.exe
+            release/*.AppImage
+  draft:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { pattern: app-*, path: files, merge-multiple: true }
+      - run: cd files && sha256sum * > SHA256SUMS.txt && cat SHA256SUMS.txt
+      - run: gh release create "$TAG" files/* --repo "$REPO" --draft --title "sadnji ${TAG#v}" --notes "Draft"
+        env: { GH_TOKEN: "${{ github.token }}", TAG: "${{ github.ref_name }}", REPO: "${{ github.repository }}" }
