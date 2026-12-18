@@ -13,7 +13,7 @@ const OTHER = { claude: 'codex', codex: 'claude' };
 
 export class Duo extends Run {
   constructor(o) { super({ ...o, prompt: '', cables: [] }); this.log = []; this.seen = { claude: 0, codex: 0 }; this.links = []; this.here = o.here ?? { claude: true, codex: true }; }
-  get branch() { return `sadnjiqnd/together-${this.id}`; }
+  get branch() { return `sadnji/together-${this.id}`; }
   get dir() { return this.trees.duo; }
 
   /** The shared copy is made on the first message, so opening the app touches nothing. */

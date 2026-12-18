@@ -17,7 +17,7 @@ document.body.insertAdjacentHTML('beforeend', GLASS);
 const icon = (k) => `<svg class="rg" viewBox="0 0 24 24" aria-hidden="true"><path class="body" fill-rule="evenodd" d="${ICON[k]}"/><path filter="url(#gr)" fill-rule="evenodd" d="${ICON[k]}"/></svg>`;
 import { playDemo, webApi } from './demo.js';
 
-const NAME = 'sadnjiqnd';
+const NAME = 'sadnji';
 const api = window.bridge ?? webApi();
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];

@@ -1,6 +1,6 @@
 {
-  "name": "sadnjiqnd",
-  "version": "0.16.3",
+  "name": "sadnji",
+  "version": "0.17.0",
   "description": "A mixing desk for Claude Code and Codex. Blend both versions of a change with a crossfader, each one tested against the other's tests.",
   "main": "src/main.js",
   "scripts": {
@@ -39,19 +39,19 @@
     "node-pty": "^1.1.0"
   },
   "type": "module",
-  "productName": "sadnjiqnd",
+  "productName": "sadnji",
   "private": true,
   "engines": {
     "node": ">=22"
   },
-  "homepage": "https://github.com/JulianRodriguezETH/sadnjiqnd",
+  "homepage": "https://github.com/JulianRodriguezETH/sadnji",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/JulianRodriguezETH/sadnjiqnd.git"
+    "url": "git+https://github.com/JulianRodriguezETH/sadnji.git"
   },
   "build": {
-    "appId": "com.aeis.sadnjiqnd",
-    "productName": "sadnjiqnd",
+    "appId": "com.aeis.sadnji",
+    "productName": "sadnji",
     "files": [
       "src/**",
       "dist/**",

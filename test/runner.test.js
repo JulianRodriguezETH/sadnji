@@ -11,7 +11,7 @@ const skip = process.platform === 'win32' && 'fake CLIs need a POSIX shell';
 const cables = (id) => PATCHES.find((p) => p.id === id).cables;
 
 function lab(extra = {}) {
-  const dir = mkdtempSync(path.join(os.tmpdir(), 'sadnjiqnd-'));
+  const dir = mkdtempSync(path.join(os.tmpdir(), 'sadnji-'));
   const bin = path.join(dir, 'bin'); mkdirSync(bin);
   for (const n of ['claude', 'codex']) {
     copyFileSync(new URL('./fake/agent.mjs', import.meta.url), path.join(bin, `${n}.mjs`));

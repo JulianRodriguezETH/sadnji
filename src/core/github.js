@@ -9,7 +9,7 @@ const day = (t = Date.now()) => new Date(t).toISOString().slice(0, 10);
 export class GitHub {
   constructor(file, get = fetch) { this.file = file; this.get = get; }
   async ask(url, accept = 'application/vnd.github+json') {
-    const r = await this.get(`${API}${url}`, { headers: { accept, 'user-agent': 'sadnjiqnd' }, signal: AbortSignal.timeout(8000) }).catch(() => { throw new Error('Could not reach GitHub. Check your connection.'); });
+    const r = await this.get(`${API}${url}`, { headers: { accept, 'user-agent': 'sadnji' }, signal: AbortSignal.timeout(8000) }).catch(() => { throw new Error('Could not reach GitHub. Check your connection.'); });
     if (r.status === 403 || r.status === 429) throw new Error('GitHub asks to wait a while before more requests.'); if (r.status === 404) throw new Error('GitHub has no public project with that name.'); if (!r.ok) throw new Error('GitHub did not answer.'); return r;
   }
   static small = (j) => ({ repo: j.full_name, name: j.name, does: String(j.description ?? '').slice(0, 160), stars: j.stargazers_count, license: j.license?.spdx_id === 'NOASSERTION' ? '' : j.license?.spdx_id ?? '', pushed: j.pushed_at, archived: !!j.archived });

@@ -220,7 +220,7 @@ export class Run extends EventEmitter {
   get title() { return this.prompt.trim().split('\n')[0].slice(0, 70); }
   get branch() {
     const slug = this.prompt.toLowerCase().normalize('NFD').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 32).replace(/-$/, '') || 'change';
-    return `sadnjiqnd/${slug}-${this.id}`;
+    return `sadnji/${slug}-${this.id}`;
   }
 
   async keep(lane) {

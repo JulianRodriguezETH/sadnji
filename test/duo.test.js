@@ -19,7 +19,7 @@ test('one message, both work in the same copy, each turn is saved, your folder w
   const { duo, events, git, project, calls } = lab(); assert.equal(git('worktree', 'list').trim().split('\n').length, 1); await duo.send('Add a thing');
   let [a, b] = calls(); assert.deepEqual([a.me, b.me], ['claude', 'codex']); assert.equal(a.cwd, b.cwd); assert.notEqual(a.cwd, project);
   assert.match(a.prompt, /side by side with Codex[\s\S]*The user says:\nAdd a thing/); assert.match(b.prompt, /Add a thing[\s\S]*Claude answered:[\s\S]*\+\/\/ by claude[\s\S]*your turn/); assert.doesNotMatch(a.prompt, /your turn on/);
-  assert.deepEqual(events.filter((e) => e.type === 'turn').map((e) => [e.agent, e.files[0].file]), [['claude', 'claude.js'], ['codex', 'codex.js']]); assert.equal(events.at(-1).type, 'idle'); assert.match(events.at(-1).branch, /^sadnjiqnd\/together-/);
+  assert.deepEqual(events.filter((e) => e.type === 'turn').map((e) => [e.agent, e.files[0].file]), [['claude', 'claude.js'], ['codex', 'codex.js']]); assert.equal(events.at(-1).type, 'idle'); assert.match(events.at(-1).branch, /^sadnji\/together-/);
   assert.equal(existsSync(path.join(project, 'claude.js')), false); assert.deepEqual(git('log', '--format=%s', duo.branch).trim().split('\n'), ['Codex: Add a thing', 'Claude: Add a thing', 'first']);
 
   await duo.send('@codex: and now this'); const c = calls()[2]; assert.equal(calls().length, 3); assert.deepEqual(c.args.slice(-3), ['resume', 'codex-session-1', '-']); assert.match(c.prompt, /and now this/); assert.doesNotMatch(c.prompt, /Add a thing|side by side/, 'nothing is sent twice');
@@ -36,7 +36,7 @@ test('one of them failing does not silence the other; nothing done leaves no bra
 });
 test('stop, conflicts and refused commits lose nothing', unix, async () => {
   let l = lab({ FAKE_HANG: '1' }); const p = l.duo.send('Slow'); setTimeout(() => l.duo.stop(), 900); await p; assert.equal(l.events.at(-1).stopped, true); await l.duo.close();
-  l = lab(); await l.duo.send('Go'); writeFileSync(path.join(l.project, 'claude.js'), 'mine\n'); await assert.rejects(l.duo.merge(), /safe on sadnjiqnd\/together/); assert.equal(readFileSync(path.join(l.project, 'claude.js'), 'utf8'), 'mine\n'); await l.duo.close(); assert.match(l.git('branch'), /together-/);
+  l = lab(); await l.duo.send('Go'); writeFileSync(path.join(l.project, 'claude.js'), 'mine\n'); await assert.rejects(l.duo.merge(), /safe on sadnji\/together/); assert.equal(readFileSync(path.join(l.project, 'claude.js'), 'utf8'), 'mine\n'); await l.duo.close(); assert.match(l.git('branch'), /together-/);
   l = lab(); writeFileSync(path.join(l.project, '.git/hooks/pre-commit'), '#!/bin/sh\necho no; exit 1\n'); chmodSync(path.join(l.project, '.git/hooks/pre-commit'), 0o755); await l.duo.send('Go').catch(() => {}); await l.duo.close(); assert.match(l.git('show', '--stat', l.duo.branch), /Unsaved work[\s\S]*claude\.js/);
 });
 test('a picture reaches both, also the one who was not asked at first', unix, async () => {

@@ -9,7 +9,7 @@ const out = process.argv[2] ?? 'frames'; await mkdir(out, { recursive: true }); 
 const whole = [['sin(2.1*w+1.3)', 'sin(2.*w+1.3)'], ['sin(2.7*w)', 'sin(3.*w)'], ['k*70.-t*2.2', 'k*70.-t*2.'], ['t*(.7+h(vec2(y,3.)))', 't+6.28*h(vec2(y,3.))'], ['id.x*.043-t*.5', 'id.x*.043-t']];
 const steady = { name: 'steady', setup(b) { b.onLoad({ filter: /figure\.js$/ }, async (a) => { let s = await readFile(a.path, 'utf8'); for (const [x, y] of whole) { if (!s.includes(x)) throw new Error(`The shader changed: ${x}`); s = s.replace(x, y); } return { contents: s, loader: 'js' }; }); } };
 const r = await build({ stdin: { resolveDir: 'src/ui', contents: `import { Figure } from './figure.js'; import wall from './wall.jpg'; import './style.css';
-  document.body.innerHTML = '<div id="b"><canvas id="f"></canvas><h1>sadnjiqnd</h1></div>'; document.querySelector('#b').style.backgroundImage = 'linear-gradient(rgba(0,0,0,.58),rgba(0,0,0,.58)),url(' + wall + ')';
+  document.body.innerHTML = '<div id="b"><canvas id="f"></canvas><h1>sadnji</h1></div>'; document.querySelector('#b').style.backgroundImage = 'linear-gradient(rgba(0,0,0,.58),rgba(0,0,0,.58)),url(' + wall + ')';
   const f = new Figure(document.querySelector('#f')); window.ready = Promise.all([f.ready, document.fonts.load('200 80px Turret')]).then(() => { f.stop(); f.go(690, 566, 528, { jump: true }); f.stop(); f.fade = 1; f.veil = 0; });
   window.at = (k) => { const a = k * 6.283185; f.t = a; f.ph = a * 3; f.wind = 0.44 + 0.11 * Math.sin(a) + 0.05 * Math.sin(2 * a + 1); f.glow = [0.18 + 0.12 * Math.sin(a), 0.18 + 0.12 * Math.sin(a + 2), 0]; f.draw(); };` },
 bundle: true, write: false, outdir: 'x', format: 'iife', plugins: [steady], loader: { '.png': 'dataurl', '.jpg': 'dataurl', '.woff2': 'dataurl' } });

@@ -1,6 +1,6 @@
-<p align="center"><img src="docs/banner.gif" width="100%" alt="sadnjiqnd: a hooded figure drawn in letters, with a green cape and a yellow one moving in the wind"></p>
+<p align="center"><img src="docs/banner.gif" width="100%" alt="sadnji: a hooded figure drawn in letters, with a green cape and a yellow one moving in the wind"></p>
 
-<h3 align="center">Claude Code and Codex build the same thing apart.<br>sadnjiqnd looks for the mix of both that passes every test.</h3>
+<h3 align="center">Claude Code and Codex build the same thing apart.<br>sadnji looks for the mix of both that passes every test.</h3>
 
 <p align="center"><a href="#run-it">Run it</a> &nbsp;·&nbsp; <a href="#the-mixer">The mixer</a> &nbsp;·&nbsp; <a href="#one-terminal-for-both">One terminal</a> &nbsp;·&nbsp; <a href="#security-is-the-third-judge">Security</a> &nbsp;·&nbsp; <a href="README.es.md">Español</a></p>
 
@@ -15,7 +15,7 @@ It is the first thing you see. Write once: Claude goes first, then Codex sees th
 Drop or paste a picture or a file and you see it right there; click to see it big. Both get a copy, so your original stays as it was. In a terminal with Claude alone, point at `[Image #3]` and the picture comes up.
 
 - **One working copy.** They take turns on the same copy of your project, so they never step on each other. Your folder does not change while they work.
-- **Nothing is lost.** Every turn is a commit on a branch called `sadnjiqnd/together-…`. **Save to my folder** merges it into your current branch.
+- **Nothing is lost.** Every turn is a commit on a branch called `sadnji/together-…`. **Save to my folder** merges it into your current branch.
 - **Any account.** Click **Claude** or **Codex** to choose which login it uses. The app finds the ones on this computer (`~/.claude`, `~/.claude-work`, `~/.codex-b`…), and you can add another and sign in. It reads the account name, never the keys.
 - **Nothing is sent twice.** Each one gets only what it has not seen yet. A message to both costs tokens on both accounts.
 
@@ -125,13 +125,13 @@ codex    # sign in once
 Then:
 
 ```sh
-git clone https://github.com/JulianRodriguezETH/sadnjiqnd.git
-cd sadnjiqnd
+git clone https://github.com/JulianRodriguezETH/sadnji.git
+cd sadnji
 npm install
 npm start
 ```
 
-**On a Mac**, download the code and double-click `install.command`. It makes `sadnjiqnd.app` on your own computer, puts it in Applications and opens it. Run it again after an update. To try it without installing, double-click `start.command`.
+**On a Mac**, download the code and double-click `install.command`. It makes `sadnji.app` on your own computer, puts it in Applications and opens it. Run it again after an update. To try it without installing, double-click `start.command`.
 
 It was built and used on a Mac with Apple silicon. The tests also run on Linux and Windows, but the app itself has had little real use there, so expect rough edges and please open an issue.
 

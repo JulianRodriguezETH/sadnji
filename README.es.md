@@ -1,6 +1,6 @@
-<p align="center"><img src="docs/banner.gif" width="100%" alt="sadnjiqnd: una figura encapuchada dibujada con letras, con una capa verde y otra amarilla al viento"></p>
+<p align="center"><img src="docs/banner.gif" width="100%" alt="sadnji: una figura encapuchada dibujada con letras, con una capa verde y otra amarilla al viento"></p>
 
-<h3 align="center">Claude Code y Codex construyen lo mismo por separado.<br>sadnjiqnd busca la mezcla de los dos que pase todas las pruebas.</h3>
+<h3 align="center">Claude Code y Codex construyen lo mismo por separado.<br>sadnji busca la mezcla de los dos que pase todas las pruebas.</h3>
 
 <p align="center"><a href="#usarlo">Usarlo</a> &nbsp;·&nbsp; <a href="#la-mezcladora">La mezcladora</a> &nbsp;·&nbsp; <a href="README.md">English</a></p>
 
@@ -15,7 +15,7 @@ Es lo primero que ves. Escribes una vez: Claude va primero, y Codex ve su respue
 Arrastra o pega una imagen o un archivo y lo ves ahí mismo, en miniatura; haz clic para verlo grande. Los dos reciben una copia, así que tu original no cambia. En una terminal de Claude sola, al pasar el mouse por `[Image #3]` se ve la imagen.
 
 - **Una sola copia de trabajo.** Se turnan sobre la misma copia de tu proyecto, así que no se pisan. Tu carpeta no cambia mientras trabajan.
-- **No se pierde nada.** Cada turno es un commit en una rama `sadnjiqnd/together-…`. **Save to my folder** la une a tu rama actual.
+- **No se pierde nada.** Cada turno es un commit en una rama `sadnji/together-…`. **Save to my folder** la une a tu rama actual.
 - **Cualquier cuenta.** Pulsa **Claude** o **Codex** para elegir con qué usuario trabaja. La app encuentra las de este equipo (`~/.claude`, `~/.claude-trabajo`, `~/.codex-b`…), y puedes añadir otra e iniciar sesión. Lee el nombre de la cuenta, nunca las claves.
 - **Nada se envía dos veces.** Cada uno recibe solo lo que no ha visto. Un mensaje a los dos gasta tokens en las dos cuentas.
 
@@ -77,13 +77,13 @@ Ten en cuenta que las pruebas corren en tu equipo con tus permisos, sobre códig
 Necesitas [Node 22 o superior](https://nodejs.org), git y los dos CLIs con la sesión iniciada.
 
 ```sh
-git clone https://github.com/JulianRodriguezETH/sadnjiqnd.git
-cd sadnjiqnd
+git clone https://github.com/JulianRodriguezETH/sadnji.git
+cd sadnji
 npm install
 npm start
 ```
 
-**En Mac**, descarga el código y haz doble clic en `install.command`. Arma `sadnjiqnd.app` en tu propio equipo, la pone en Aplicaciones y la abre. Vuelve a abrirlo cuando actualices. Para probarla sin instalar, usa `start.command`.
+**En Mac**, descarga el código y haz doble clic en `install.command`. Arma `sadnji.app` en tu propio equipo, la pone en Aplicaciones y la abre. Vuelve a abrirlo cuando actualices. Para probarla sin instalar, usa `start.command`.
 
 Se hizo y se usa en un Mac con Apple silicon. Las pruebas también corren en Linux y Windows, pero ahí la app se ha usado poco: si algo falla, abre un issue.
 

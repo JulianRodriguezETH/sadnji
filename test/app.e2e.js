@@ -7,7 +7,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { _electron } from 'playwright-core';
 
-const dir = mkdtempSync(path.join(os.homedir(), '.sadnjiqnd-e2e-')); const bin = path.join(dir, 'bin'); const repo = path.join(dir, 'shop-api'); const home = path.join(dir, 'home'); const data = path.join(dir, 'data');
+const dir = mkdtempSync(path.join(os.homedir(), '.sadnji-e2e-')); const bin = path.join(dir, 'bin'); const repo = path.join(dir, 'shop-api'); const home = path.join(dir, 'home'); const data = path.join(dir, 'data');
 for (const d of [bin, repo, home, data]) mkdirSync(d);
 for (const n of ['claude', 'codex']) { copyFileSync(new URL('./fake/agent.mjs', import.meta.url), path.join(bin, `${n}.mjs`)); writeFileSync(path.join(bin, n), `#!/bin/sh\nif [ "$1" = --version ]; then echo "9.9.9 (fake)"; exit; fi\nif [ -t 0 ]; then echo "FAKE ${n} TUI $*"; sleep 30; exit; fi\nexec "${process.execPath}" "${path.join(bin, `${n}.mjs`)}" "$@"\n`); chmodSync(path.join(bin, n), 0o755); }
 for (const [n, t] of [['gitleaks', 'if [ "$1" = version ]; then echo 8.30.1; exit; fi\nd="$2"; while [ "$1" != --report-path ]; do shift; done; if [ -f "$d/key.txt" ]; then echo "[{\\"RuleID\\":\\"k\\",\\"Description\\":\\"A <b>key</b>\\",\\"StartLine\\":1,\\"File\\":\\"$d/key.txt\\",\\"Secret\\":\\"HUNTER2\\"}]" > "$2"; else echo "[]" > "$2"; fi'], ['npx', 'if [ "$2" = skills@1.11.0 ]; then for d in .claude .agents; do mkdir -p $d/skills/x; echo hi > $d/skills/x/SKILL.md; done; echo "{\\"skills\\":{\\"x\\":{\\"source\\":\\"$4\\"}}}" > skills-lock.json; exit; fi\necho "NPX $*"; sleep 30'], ['pipx', `printf '#!/bin/sh\\necho "FAKE strix $*"\\n' > "${bin}/strix"; chmod +x "${bin}/strix"`.replace('$*', '$*')]]) { writeFileSync(path.join(bin, n), `#!/bin/sh\n${t}\n`); chmodSync(path.join(bin, n), 0o755); }
@@ -28,7 +28,7 @@ try {
 
   // one terminal for both, open from the start
   assert.equal(await w.isVisible('.pair'), true); assert.match(await w.textContent('.talk'), /Both are here, in shop-api/); await w.keyboard.type('Make it <b>bold</b>'); await w.keyboard.press('Enter'); await w.waitForSelector('#merge:not([hidden])'); assert.match(await w.textContent('.talk'), /Make it <b>bold<\/b>[\s\S]*Claude[\s\S]*claude\.js[\s\S]*Codex[\s\S]*codex\.js/); if (shots) await w.screenshot({ path: `${shots}/e0.png` });
-  assert.deepEqual(readFileSync(log, 'utf8').trim().split('\n').map((l) => JSON.parse(l).me), ['claude', 'codex']); assert.equal(git('status', '--porcelain'), ''); assert.match(git('branch', '--list', 'sadnjiqnd/together-*'), /together/);
+  assert.deepEqual(readFileSync(log, 'utf8').trim().split('\n').map((l) => JSON.parse(l).me), ['claude', 'codex']); assert.equal(git('status', '--porcelain'), ''); assert.match(git('branch', '--list', 'sadnji/together-*'), /together/);
 
   // any account of this computer: pick one, and both the shared terminal and the plain one use it
   assert.equal(await w.locator('.accs').count(), 0); await w.click('[data-acc=claude]'); assert.deepEqual(await w.locator('.accs b').allTextContents(), ['main', 'b']); assert.match(await w.textContent('.accs'), /b@x\.co/); await w.click('.accs [data-id=".claude-b"]'); await w.waitForFunction(() => document.querySelector('[data-acc=claude] small').textContent === 'b'); await w.fill('#ask textarea', '@claude who are you'); await w.keyboard.press('Enter'); await w.waitForFunction(() => document.querySelector('#go').hidden && document.querySelectorAll('.ln.claude').length === 2); const asB = JSON.parse(readFileSync(log, 'utf8').trim().split('\n').at(-1)); assert.equal(asB.account, path.join(home, '.claude-b')); assert.doesNotMatch(asB.args.join(' '), /--resume/); assert.match(asB.prompt, /Make it <b>bold[\s\S]*who are you/, 'the new account gets the whole conversation');
@@ -57,7 +57,7 @@ try {
   await w.click('nav [data-view=dash]'); await w.waitForTimeout(700); await w.click('.hub button:has-text("Strix")'); await w.click('[data-act=run]'); await w.waitForFunction(() => /strix --target \./.test(document.querySelector('.term .xterm-rows')?.textContent)); await w.waitForTimeout(800); assert.doesNotMatch(await w.textContent('.term .xterm-rows'), /FAKE strix/, 'the command waits for Enter'); await w.keyboard.press('Enter'); await w.waitForFunction(() => /FAKE strix --target \./.test(document.querySelector('.term .xterm-rows').textContent));
   await w.click('nav [data-view=rack]'); await w.waitForTimeout(700);
 
-  assert.deepEqual(await w.locator('nav button').allTextContents(), ['Terminal', 'Mixer', 'Dashboard', 'Security', 'Usage']); assert.equal(await w.isVisible('#ways'), false); assert.equal(await w.isVisible('#tests'), true, 'asked only because this project does not say'); await w.fill('#tests', 'npm test'); await w.focus('#prompt'); assert.equal(await w.isVisible('#tests'), false); await w.evaluate(() => { const t = document.querySelector('#tests'); t.value = ''; t.dispatchEvent(new Event('input')); }); await w.click('#more'); await w.click('[data-patch=relay]'); await w.fill('#prompt', 'Add a "thing"; $(touch /tmp/sadnjiqnd-pwned) `x`'); await w.click('#run');
+  assert.deepEqual(await w.locator('nav button').allTextContents(), ['Terminal', 'Mixer', 'Dashboard', 'Security', 'Usage']); assert.equal(await w.isVisible('#ways'), false); assert.equal(await w.isVisible('#tests'), true, 'asked only because this project does not say'); await w.fill('#tests', 'npm test'); await w.focus('#prompt'); assert.equal(await w.isVisible('#tests'), false); await w.evaluate(() => { const t = document.querySelector('#tests'); t.value = ''; t.dispatchEvent(new Event('input')); }); await w.click('#more'); await w.click('[data-patch=relay]'); await w.fill('#prompt', 'Add a "thing"; $(touch /tmp/sadnji-pwned) `x`'); await w.click('#run');
   await w.waitForSelector('.mod[data-mod=out] .btn', { timeout: 30000 }); if (shots) await w.screenshot({ path: `${shots}/e1.png` });
   assert.deepEqual(readFileSync(log, 'utf8').trim().split('\n').map((l) => JSON.parse(l).me), ['claude', 'codex', 'claude', 'codex']);
   await w.click('.mod[data-mod=out] .btn'); assert.match(await w.textContent('.sheet'), /claude\.js/);
@@ -92,7 +92,7 @@ try {
 
   const rejects = await w.evaluate(async () => { const no = async (f) => { try { await f(); return 'allowed'; } catch { return 'blocked'; } }; return [await no(() => window.bridge.termOpen({ kind: 'shell; id' })), await no(() => window.bridge.termOpen({ kind: 'claude', resume: 'x; touch /tmp/x' })), await no(() => window.bridge.run({ prompt: 5 }))]; });
   assert.deepEqual(rejects, ['blocked', 'blocked', 'blocked']);
-  assert.throws(() => readFileSync('/tmp/sadnjiqnd-pwned')); assert.deepEqual(errors, []);
+  assert.throws(() => readFileSync('/tmp/sadnji-pwned')); assert.deepEqual(errors, []);
   console.log('ok: shared terminal, linking, dashboard, run, keep, mixer, security, pentest guard, terminals, resume, usage, bridge');
 } finally { await app.close(); }
 execFileSync('rm', ['-rf', dir]);

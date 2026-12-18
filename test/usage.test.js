@@ -6,7 +6,7 @@ import path from 'node:path';
 import { usage } from '../src/core/usage.js';
 
 test('counts both logs once, even when lines repeat', async () => {
-  const home = mkdtempSync(path.join(os.tmpdir(), 'sadnjiqnd-u-'));
+  const home = mkdtempSync(path.join(os.tmpdir(), 'sadnji-u-'));
   const c = path.join(home, '.claude/projects/p'); const x = path.join(home, '.codex/sessions/2026/01/01');
   mkdirSync(c, { recursive: true }); mkdirSync(x, { recursive: true });
   const timestamp = new Date().toISOString();
@@ -23,6 +23,6 @@ test('counts both logs once, even when lines repeat', async () => {
 test('no logs is not an error', async () => assert.deepEqual((await usage({ home: '/nope', env: {} })).sessions, []));
 
 test('one folder per account: all count, a linked one counts once', { skip: process.platform === 'win32' }, async () => {
-  const home = mkdtempSync(path.join(os.tmpdir(), 'sadnjiqnd-u-')); for (const [d, id] of [['.claude', 'one'], ['.claude-b', 'two']]) { const c = path.join(home, d, 'projects/p'); mkdirSync(c, { recursive: true }); writeFileSync(path.join(c, 's.jsonl'), JSON.stringify({ timestamp: new Date().toISOString(), type: 'user', sessionId: id, cwd: '/w', message: { content: 'hi' } })); }
+  const home = mkdtempSync(path.join(os.tmpdir(), 'sadnji-u-')); for (const [d, id] of [['.claude', 'one'], ['.claude-b', 'two']]) { const c = path.join(home, d, 'projects/p'); mkdirSync(c, { recursive: true }); writeFileSync(path.join(c, 's.jsonl'), JSON.stringify({ timestamp: new Date().toISOString(), type: 'user', sessionId: id, cwd: '/w', message: { content: 'hi' } })); }
   mkdirSync(path.join(home, '.claude-c')); symlinkSync(path.join(home, '.claude/projects'), path.join(home, '.claude-c/projects')); const u = await usage({ home, env: {} }); assert.deepEqual(u.sessions.map((s) => [s.id, path.basename(s.config)]).sort(), [['one', '.claude'], ['two', '.claude-b']]);
 });

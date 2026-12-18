@@ -1,7 +1,7 @@
 import { app, BrowserWindow, dialog, ipcMain, nativeImage, session, shell } from 'electron';
 import { execFile } from 'node:child_process';
 import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
-import { existsSync } from 'node:fs';
+import { cpSync, existsSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -27,6 +27,10 @@ const page = path.join(here, '..', 'dist', 'index.html');
 const win = process.platform === 'win32';
 const testing = !!process.env.APP_TEST;
 if (testing) app.setPath('userData', process.env.APP_TEST);
+else { // the app was called sadnjiqnd before: bring the settings over once
+  const now = app.getPath('userData'); const old = path.join(path.dirname(now), 'sadnjiqnd');
+  if (!existsSync(path.join(now, 'settings.json')) && existsSync(path.join(old, 'settings.json'))) for (const f of ['settings.json', 'stars.json', 'Local Storage']) try { cpSync(path.join(old, f), path.join(now, f), { recursive: true }); } catch { /* it starts fresh */ }
+}
 const trees = path.join(app.getPath('userData'), 'worktrees');
 const drops = path.join(app.getPath('userData'), 'drops');
 const settings = path.join(app.getPath('userData'), 'settings.json');
@@ -131,7 +135,7 @@ async function preview(f) {
   if (!FACE.test(f.name)) return null;
   if (process.platform === 'win32') { const i = await nativeImage.createThumbnailFromPath(f.path, { width: 900, height: 900 }); return i.isEmpty() ? null : i.toDataURL(); }
   if (process.platform !== 'darwin') return null;
-  const out = await mkdtemp(path.join(os.tmpdir(), 'sadnjiqnd-')); // the Finder's own preview, in its real shape: Electron's version squashes it into a square
+  const out = await mkdtemp(path.join(os.tmpdir(), 'sadnji-')); // the Finder's own preview, in its real shape: Electron's version squashes it into a square
   try { if (await sh('/usr/bin/qlmanage', ['-t', '-s', '1000', '-o', out, f.path], { timeout: 12_000 }) === null) return null; const png = (await readdir(out)).find((x) => x.endsWith('.png')); return png ? `data:image/png;base64,${(await readFile(path.join(out, png))).toString('base64')}` : null; } finally { await rm(out, { recursive: true, force: true }); }
 }
 handle('file:take', async (file, bytes, name, look) => {
@@ -196,9 +200,9 @@ on('term:close', (id) => { terms.get(id)?.kill(); terms.delete(id); });
 
 function open() {
   w = new BrowserWindow({
-    width: 1440, height: 900, minWidth: 900, minHeight: 640, show: false, backgroundColor: '#0c0b0b', title: 'sadnjiqnd',
+    width: 1440, height: 900, minWidth: 900, minHeight: 640, show: false, backgroundColor: '#0c0b0b', title: 'sadnji',
     titleBarStyle: process.platform === 'darwin' ? 'hiddenInset' : 'default', autoHideMenuBar: true,
-    webPreferences: { preload: path.join(here, 'preload.cjs'), sandbox: true, contextIsolation: true, nodeIntegration: false, backgroundThrottling: false, additionalArguments: testing ? ['--sadnjiqnd-test'] : [] },
+    webPreferences: { preload: path.join(here, 'preload.cjs'), sandbox: true, contextIsolation: true, nodeIntegration: false, backgroundThrottling: false, additionalArguments: testing ? ['--sadnji-test'] : [] },
   });
   w.once('ready-to-show', () => w.show());
   w.webContents.setWindowOpenHandler(({ url }) => { if (/^https:\/\//.test(url)) shell.openExternal(url); return { action: 'deny' }; });

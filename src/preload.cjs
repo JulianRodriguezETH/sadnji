@@ -8,5 +8,5 @@ contextBridge.exposeInMainWorld('bridge', {
   usage: call('usage'), termOpen: call('term:open'),
   termWrite: (id, d) => ipc.send('term:write', id, d), termResize: (id, c, r) => ipc.send('term:resize', id, c, r), termClose: (id) => ipc.send('term:close', id),
   onRun: (f) => ipc.on('run', (_, e) => f(e)), onTerm: (f) => ipc.on('term', (_, e) => f(e)), onInstall: (f) => ipc.on('install', (_, e) => f(e)),
-  test: process.argv.includes('--sadnjiqnd-test'),
+  test: process.argv.includes('--sadnji-test'),
 });
