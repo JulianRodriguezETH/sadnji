@@ -9,7 +9,7 @@ import { _electron } from 'playwright-core';
 import { Linked } from '../src/core/linked.js';
 
 const dir = mkdtempSync(path.join(os.homedir(), '.sadnji-follow-')); const home = path.join(dir, 'home'); const data = path.join(dir, 'data'); const bin = path.join(dir, 'bin'); const docs = path.join(home, 'Documents'); for (const d of [docs, data, bin]) mkdirSync(d, { recursive: true });
-for (const n of ['claude', 'codex']) { writeFileSync(path.join(bin, n), `#!/bin/sh\nif [ "$1" = --version ]; then echo "9.9.9 (fake)"; exit; fi\necho "TUI $*"; echo "at $(pwd)"; printf '❯ '; sleep 60\n`); chmodSync(path.join(bin, n), 0o755); }
+for (const n of ['claude', 'codex']) { writeFileSync(path.join(bin, n), `#!/bin/sh\ntrap '' HUP TERM\nif [ "$1" = --version ]; then echo "9.9.9 (fake)"; exit; fi\necho "TUI $*"; echo "at $(pwd)"; printf '❯ '; for i in $(seq 60); do sleep 1; done\n`); chmodSync(path.join(bin, n), 0o755); }
 const make = (n) => { const r = path.join(docs, n); mkdirSync(r); execFileSync('sh', ['-c', 'git init -qb main && git config user.email t@t && git config user.name t && git commit -qm first --allow-empty'], { cwd: r }); return r; }; const rings = make('rings'); const seven = make('SeventySeven'); const mine = make('mine');
 writeFileSync(path.join(data, 'settings.json'), JSON.stringify({ project: rings })); new Linked(path.join(data, 'linked')).add(rings, { id: 'a/rea', name: 'rea', repo: 'a/rea', text: 'Reverse engineering' }); const saved = () => JSON.parse(readFileSync(path.join(data, 'settings.json'), 'utf8')).project; const shots = process.env.SHOTS;
 const app = await _electron.launch({ executablePath: createRequire(import.meta.url)('electron'), args: [...(process.getuid?.() === 0 ? ['--no-sandbox'] : []), '.'], env: { ...process.env, HOME: home, SHELL: '/bin/sh', PATH: `${bin}:${process.env.PATH}`, APP_TEST: data } });
@@ -32,5 +32,7 @@ try {
   // a folder that is gone does not stay on screen
   renameSync(mine, path.join(dir, 'trash')); await top('SeventySeven'); assert.equal(saved(), seven, 'Claude is there, so that is the next one');
   renameSync(seven, path.join(dir, 'trash2')); await top('Open a folder'); assert.match(await w.textContent('.toast'), /SeventySeven is not on this computer/); assert.equal(await w.textContent('.term:not(.pair) .at'), ''); assert.equal(await w.isVisible('.pair'), true); assert.match(await w.textContent('.talk'), /Choose the project/); assert.equal(saved(), null); if (shots) await w.screenshot({ path: `${shots}/gone.png` });
-  assert.deepEqual(errors, []); console.log('ok: follows Claude to another project, respects your choice, notices a folder that is gone');
+  assert.deepEqual(errors, []); // a program that does not leave when asked does not keep the app open
+  const over = new Promise((r) => { app.process().on('exit', r); }); const t0 = Date.now(); app.evaluate(({ app: x }) => { setTimeout(() => x.quit(), 20); }).catch(() => {}); await Promise.race([over, new Promise((_, no) => { setTimeout(() => no(new Error('it did not close')), 9000); })]); assert.ok(Date.now() - t0 < 6000);
+  console.log('ok: follows Claude to another project, respects your choice, notices a folder that is gone');
 } finally { await app.close().catch(() => {}); rmSync(dir, { recursive: true, force: true }); }

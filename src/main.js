@@ -239,16 +239,37 @@ handle('mix:audit', async (p) => { have ??= await installed(env); if (!Object.va
 
 handle('usage', (days) => usage({ days: Number(days) || 30, env }));
 
+/** Conversations left in the background live outside this app, where the permissions given to it do not count. Opening one again would make a second one. */
+async function outside(its) {
+  const out = await sh('claude', ['agents', '--json'], { env: its, timeout: 6000 }); let l; try { l = JSON.parse(out); } catch { return []; } if (!Array.isArray(l)) return [];
+  const base = its.CLAUDE_CONFIG_DIR || path.join(os.homedir(), '.claude'); const ok = (x) => typeof x === 'string' && /^[\w-]{4,64}$/.test(x);
+  return Promise.all(l.filter((x) => x?.kind === 'background' && ok(x.id) && ok(x.sessionId)).map(async (x) => { let from = null; try { from = JSON.parse(await readFile(path.join(base, 'jobs', x.id, 'state.json'), 'utf8')).movedFromSessionId; } catch { /* an older version does not say */ } return { id: x.id, session: x.sessionId, from: ok(from) ? from : null, name: String(x.name ?? '').slice(0, 80), busy: x.status === 'busy' }; })); // it gets another number when it goes there
+}
+async function fetchBack(id, its) {
+  const mine = (l) => l.find((x) => x.session === id || x.from === id); const b = mine(await outside(its)); if (!b) return id;
+  const { response } = await dialog.showMessageBox(w, { type: 'question', buttons: ['Bring it here', 'Cancel'], defaultId: 0, cancelId: 1, message: 'This conversation is running outside sadnji', detail: `${b.busy ? 'Claude is working on it right now, and that stops. ' : ''}Bringing it here keeps the whole conversation, but what it left running, such as a server or a game, closes.` });
+  if (response !== 0) return null; await sh('claude', ['stop', b.id], { env: its, timeout: 15_000 });
+  for (let i = 0; i < 12; i++) { if (!mine(await outside(its))) { const known = (await usage({ days: 30, env })).sessions.map((x) => x.id); return known.includes(b.session) ? b.session : b.from ?? id; } await new Promise((r) => { setTimeout(r, 400); }); } throw new Error('It is still running outside. Stop it there first.');
+}
+handle('term:outside', () => (win ? [] : outside(mineEnv()).then((l) => l.map((x) => ({ id: x.session, name: x.name })))));
+// Every program a terminal runs, until it is really over. One that does not leave when asked would keep the app from closing
+const alive = new Map();
+function end(id) {
+  const t = alive.get(id); if (!t || t.ending) return; t.ending = true; try { t.kill(); } catch { /* it just ended */ }
+  if (!win) setTimeout(() => { if (!alive.has(id)) return; try { process.kill(-t.pid, 'SIGKILL'); } catch { try { t.kill('SIGKILL'); } catch { /* gone */ } } }, 2000);
+}
+
 handle('term:open', async ({ kind, cols, rows, resume, target, mine: own, tool }) => {
   if (!['claude', 'codex', 'shell', 'shannon', 'shannon-setup', 'tool'].includes(kind)) throw new Error('Bad input');
   let cwd = project?.root; let its = mineEnv();
   let line = kind === 'shell' ? '' : brain[kind] ? `${kind} --model '${named(brain[kind])}'` : kind;
   if (resume) { // the page only sends an id; where it lives comes from the CLI's own log
-    const s = (await usage({ days: 30, env })).sessions.find((x) => x.id === resume && x.agent === kind);
+    const find = async (x) => (await usage({ days: 30, env })).sessions.find((y) => y.id === x && y.agent === kind); const whose = (x) => as(env, kind, x.config === path.join(os.homedir(), `.${kind}`) ? null : x.config); // the account it was made with
+    command(kind, { role: 'read', session: resume }); let s = await find(resume); // the first one throws on a malformed id
+    if (kind === 'claude' && !win) { const to = await fetchBack(resume, s ? whose(s) : its); if (!to) return null; if (to !== resume) { resume = to; s = await find(to); } }
     if (!s) throw new Error('That session is gone.');
-    command(kind, { role: 'read', session: s.id }); // throws on a malformed id
     if (!existsSync(s.cwd)) throw new Error('The folder of that session no longer exists.');
-    its = as(env, kind, s.config === path.join(os.homedir(), `.${kind}`) ? null : s.config); // the account it was made with
+    its = whose(s);
     cwd = s.cwd; line = kind === 'claude' ? `claude --resume ${s.id}` : `codex resume ${s.id}`;
   }
   const tell = project && cwd === project.root && !resume && !win && (kind === 'claude' || kind === 'codex') ? linked.note(cwd) : ''; // what is linked reaches this window too
@@ -266,12 +287,13 @@ handle('term:open', async ({ kind, cols, rows, resume, target, mine: own, tool }
   let place1 = null; if ((kind === 'claude' || kind === 'codex') && !win) { // a name for its log, to know later where it works
     let id = resume ?? null; if (kind === 'claude' && !resume) { id = randomUUID(); line += ` --session-id ${id}`; args[1] = line; } place1 = new Where({ agent: kind, cwd: cwd && existsSync(cwd) ? realpathSync(cwd) : cwd, config: its[KEY[kind]] || path.join(os.homedir(), `.${kind}`), id }); place1.start = cwd; place1.root = projectOf(cwd); place1.others = (n) => [...places.values()].some((p) => p !== place1 && p.id && n.includes(p.id));
   }
+  if (kind === 'claude') its = { ...its, CLAUDE_CODE_DISABLE_AGENT_VIEW: '1' }; // its left arrow would take the conversation out of this app without a word
   const size = (n, d) => Math.max(2, Math.min(500, Math.floor(n) || d));
   const t = pty.spawn(bin, args, { name: 'xterm-256color', cwd, env: its, cols: size(cols, 80), rows: size(rows, 24) });
-  const id = `t${t.pid}`; terms.set(id, t); opened.set(id, { kind, cwd, used: !!resume || typed !== '', draft: '' }); if (place1) { places.set(id, place1); front = id; }
+  const id = `t${t.pid}`; terms.set(id, t); alive.set(id, t); opened.set(id, { kind, cwd, used: !!resume || typed !== '', draft: '' }); if (place1) { places.set(id, place1); front = id; }
   let wait = !!typed; // the command is typed but not started: pressing Enter is the user's part
   t.onData((data) => { send('term', { id, data }); if (wait) { wait = false; setTimeout(() => { if (terms.has(id)) t.write(typed); }, 700); } });
-  t.onExit(() => { terms.delete(id); opened.delete(id); places.delete(id); send('term', { id, exit: true }); });
+  t.onExit(() => { alive.delete(id); terms.delete(id); opened.delete(id); places.delete(id); send('term', { id, exit: true }); });
   return id;
 });
 // What each terminal is for and whether something was said in it, so a folder change knows which ones to bring along
@@ -280,7 +302,7 @@ handle('term:away', () => (!project ? [] : [...opened].filter(([, o]) => ['claud
 // What the terminal answers by itself is not the user
 on('term:write', (id, d) => { if (typeof d === 'string' && !/^\x1b(\[[\d;?>]*[cnRIO]|\]|P)/.test(d)) { if (places.has(id)) front = id; const o = opened.get(id); if (o) { const t = d.replace(/\x1b\[20[01]~/g, ''); if (t === '\r') { if (o.draft.trim()) o.used = true; o.draft = ''; } else if (/^[\x03\x15]$/.test(t)) o.draft = ''; else if (t === '\x7f') o.draft = o.draft.slice(0, -1); else if (!/^\x1b/.test(t)) o.draft = (o.draft + t.replace(/[\x00-\x1f]/g, ' ')).slice(-500); } } terms.get(id)?.write(str(d, 1 << 20)); });
 on('term:resize', (id, c, r) => { try { terms.get(id)?.resize(Math.max(2, c | 0), Math.max(2, r | 0)); } catch { /* it just closed */ } });
-on('term:close', (id) => { terms.get(id)?.kill(); terms.delete(id); places.delete(id); opened.delete(id); });
+on('term:close', (id) => { end(id); terms.delete(id); places.delete(id); opened.delete(id); });
 
 function open() {
   w = new BrowserWindow({
@@ -291,7 +313,7 @@ function open() {
   w.once('ready-to-show', () => w.show());
   w.webContents.setWindowOpenHandler(({ url }) => { if (/^https:\/\//.test(url)) shell.openExternal(url); return { action: 'deny' }; });
   w.webContents.on('will-navigate', (e) => e.preventDefault());
-  w.on('closed', () => { w = null; for (const t of terms.values()) t.kill(); terms.clear(); });
+  w.on('closed', () => { w = null; for (const id of alive.keys()) end(id); terms.clear(); });
   w.loadFile(page);
 }
 
@@ -314,6 +336,10 @@ else {
   });
   app.on('activate', () => { if (!w && app.isReady()) open(); });
   app.on('window-all-closed', () => { if (process.platform !== 'darwin') app.quit(); });
-  let clean = false;
-  app.on('before-quit', (e) => { if (clean || !(run || duo || queue.going)) return; e.preventDefault(); Promise.allSettled([drop(), duo?.close(), queue.stop()]).finally(() => { clean = true; app.quit(); }); });
+  let clean = false; let leaving = false;
+  app.on('before-quit', (e) => {
+    if (clean || !(run || duo || queue.going || alive.size)) return; e.preventDefault(); if (leaving) return; leaving = true; for (const id of alive.keys()) end(id);
+    const over = async () => { for (let i = 0; i < 60 && alive.size; i++) await new Promise((r) => { setTimeout(r, 50); }); };
+    Promise.allSettled([drop(), duo?.close(), queue.stop(), over()]).finally(() => { clean = true; app.quit(); });
+  });
 }

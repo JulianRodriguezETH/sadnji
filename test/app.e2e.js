@@ -1,7 +1,7 @@
 // Drives the real desktop app with fake CLIs: npm run test:app
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { chmodSync, copyFileSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { chmodSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import os from 'node:os';
 import path from 'node:path';
@@ -9,7 +9,7 @@ import { _electron } from 'playwright-core';
 
 const dir = mkdtempSync(path.join(os.homedir(), '.sadnji-e2e-')); const bin = path.join(dir, 'bin'); const repo = path.join(dir, 'shop-api'); const home = path.join(dir, 'home'); const data = path.join(dir, 'data');
 for (const d of [bin, repo, home, data]) mkdirSync(d);
-for (const n of ['claude', 'codex']) { copyFileSync(new URL('./fake/agent.mjs', import.meta.url), path.join(bin, `${n}.mjs`)); writeFileSync(path.join(bin, n), `#!/bin/sh\nif [ "$1" = --version ]; then echo "9.9.9 (fake)"; exit; fi\nif [ "$1" = debug ]; then echo '{"models":[{"slug":"gpt-small","display_name":"GPT-Small","visibility":"list","priority":2,"description":"Quick"},{"slug":"gpt-big","display_name":"GPT-Big","visibility":"list","priority":1,"description":"Our most capable model"},{"slug":"secret","visibility":"hide"}]}'; exit; fi\nif [ -t 0 ]; then echo "FAKE ${n} TUI $*"; sleep 30; exit; fi\nexec "${process.execPath}" "${path.join(bin, `${n}.mjs`)}" "$@"\n`); chmodSync(path.join(bin, n), 0o755); }
+for (const n of ['claude', 'codex']) { copyFileSync(new URL('./fake/agent.mjs', import.meta.url), path.join(bin, `${n}.mjs`)); writeFileSync(path.join(bin, n), `#!/bin/sh\nif [ "$1" = --version ]; then echo "9.9.9 (fake)"; exit; fi\nif [ "$1" = agents ]; then cat "$HOME/bg.json" 2>/dev/null || echo '[]'; exit; fi\nif [ "$1" = stop ]; then echo "stop $2" >> "$HOME/stopped"; echo '[]' > "$HOME/bg.json"; exit; fi\nif [ "$1" = debug ]; then echo '{"models":[{"slug":"gpt-small","display_name":"GPT-Small","visibility":"list","priority":2,"description":"Quick"},{"slug":"gpt-big","display_name":"GPT-Big","visibility":"list","priority":1,"description":"Our most capable model"},{"slug":"secret","visibility":"hide"}]}'; exit; fi\nif [ -t 0 ]; then echo "FAKE ${n} TUI $*"; sleep 30; exit; fi\nexec "${process.execPath}" "${path.join(bin, `${n}.mjs`)}" "$@"\n`); chmodSync(path.join(bin, n), 0o755); }
 for (const [n, t] of [['gitleaks', 'if [ "$1" = version ]; then echo 8.30.1; exit; fi\nd="$2"; while [ "$1" != --report-path ]; do shift; done; if [ -f "$d/key.txt" ]; then echo "[{\\"RuleID\\":\\"k\\",\\"Description\\":\\"A <b>key</b>\\",\\"StartLine\\":1,\\"File\\":\\"$d/key.txt\\",\\"Secret\\":\\"HUNTER2\\"}]" > "$2"; else echo "[]" > "$2"; fi'], ['npx', 'if [ "$2" = skills@1.11.0 ]; then for d in .claude .agents; do mkdir -p $d/skills/x; echo hi > $d/skills/x/SKILL.md; done; echo "{\\"skills\\":{\\"x\\":{\\"source\\":\\"$4\\"}}}" > skills-lock.json; exit; fi\necho "NPX $*"; sleep 30'], ['pipx', `printf '#!/bin/sh\\necho "FAKE strix $*"\\n' > "${bin}/strix"; chmod +x "${bin}/strix"`.replace('$*', '$*')]]) { writeFileSync(path.join(bin, n), `#!/bin/sh\n${t}\n`); chmodSync(path.join(bin, n), 0o755); }
 const git = (...a) => execFileSync('git', a, { cwd: repo }).toString();
 git('init', '-q', '-b', 'main'); git('config', 'user.email', 't@t'); git('config', 'user.name', 't'); writeFileSync(path.join(repo, 'a.txt'), 'a\n'); writeFileSync(path.join(repo, 'key.txt'), 'k=HUNTER2\n'); git('add', '.'); git('commit', '-qm', 'first');
@@ -114,7 +114,11 @@ try {
 
   await w.click('nav [data-view=sec]'); await w.waitForTimeout(600); await w.click('#pent'); await w.fill('#target', 'http://localhost:3000/a b'); await w.click('#attack'); await w.waitForSelector('.toast'); await w.check('#own'); await w.click('#attack'); await w.waitForFunction(() => /NPX --yes @keygraph\/shannon@latest start -u http:\/\/host\.docker\.internal:3000\/a%20b -r/.test([...document.querySelectorAll('.term')].at(-1)?.textContent.replace(/\s+/g, ' ')));
   await w.click('nav [data-view=usage]'); await w.waitForSelector('.past b'); assert.equal(await w.textContent('.past b'), 'Old <b>task</b>', 'log text is shown as text');
-  await w.click('.past .btn'); await w.waitForFunction(() => /FAKE claude TUI --resume abcdef12-real/.test([...document.querySelectorAll('.term')].at(-1)?.textContent));
+  // one that runs in the background is brought here only if you say so, and never opened twice
+  writeFileSync(path.join(home, 'bg.json'), JSON.stringify([{ id: 'aabb1122', kind: 'background', sessionId: 'aabb1122-new-number', name: 'My game', status: 'busy' }])); for (const c of ['.claude', '.claude-b']) { mkdirSync(path.join(home, c, 'jobs/aabb1122'), { recursive: true }); writeFileSync(path.join(home, c, 'jobs/aabb1122/state.json'), '{"movedFromSessionId":"abcdef12-real"}'); } const reply = (n) => app.evaluate(({ dialog }, x) => { dialog.showMessageBox = async (_, o) => { globalThis.asked = o; return { response: x }; }; }, n);
+  const had = await w.locator('.term:not(.pair)').count(); await reply(1); await w.click('.past .btn'); await w.waitForTimeout(1800); assert.match(await app.evaluate(() => globalThis.asked.detail), /working on it right now/); assert.equal(await w.locator('.term:not(.pair)').count(), had, 'left where it was'); assert.equal(existsSync(path.join(home, 'stopped')), false);
+  await w.waitForFunction(() => !document.querySelector('#fetch').hidden); assert.match(await w.textContent('#fetch'), /Bring back “My game”/); if (shots) await w.screenshot({ path: `${shots}/stray.png` }); await reply(0);
+  await w.click('#fetch'); await w.waitForFunction(() => /FAKE claude TUI --resume abcdef12-real/.test([...document.querySelectorAll('.term')].at(-1)?.textContent)); assert.equal(readFileSync(path.join(home, 'stopped'), 'utf8'), 'stop aabb1122\n'); await w.waitForFunction(() => document.querySelector('#fetch').hidden);
   await w.click('nav [data-view=usage]'); await w.waitForSelector('.big'); assert.equal(await w.textContent('.big'), '2k');
 
   // a folder with no history: one press and it is a project
