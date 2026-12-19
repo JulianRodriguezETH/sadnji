@@ -48,6 +48,8 @@ This takes two short calls, plus one for each fix, and only when no blend passes
 
 Leave a list of tasks and go to sleep. Paste it as points and each one becomes a task. The app takes them one by one: both agents build it, the best mix is found, contradictions are settled and your tests run. Nothing in your folder moves.
 
+![The queue, with two tasks ready and one being built](docs/queue.jpg)
+
 In the morning every task has its own branch, with what happened, how long it took, how many tokens it used, the rulings and the code. **Save to my folder** merges it, **Discard** deletes the branch.
 
 - **If an account runs out of usage,** the app reads when it comes back, waits, and the agent carries on with what it had written. The other one does not start over.

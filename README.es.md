@@ -48,6 +48,8 @@ Gasta dos llamadas cortas, más una por cada arreglo, y solo cuando ninguna mezc
 
 Dejas una lista de tareas y te vas a dormir. Si la pegas en puntos, cada punto es una tarea. La app las toma una por una: los dos construyen, se busca la mejor mezcla, se resuelven las contradicciones y se corren tus pruebas. En tu carpeta no se mueve nada.
 
+![La cola, con dos tareas listas y otra en marcha](docs/queue.jpg)
+
 Por la mañana cada tarea tiene su rama, con lo que pasó, cuánto tardó, los tokens que usó, las decisiones y el código. **Save to my folder** la une y **Discard** borra la rama.
 
 - **Si una cuenta se queda sin uso,** la app lee cuándo vuelve, espera, y el agente sigue con lo que ya había escrito. El otro no empieza de nuevo.
