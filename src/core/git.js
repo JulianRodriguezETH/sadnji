@@ -1,26 +1,53 @@
 import { execFile } from 'node:child_process';
-import { mkdir, rm } from 'node:fs/promises';
+import { appendFile, mkdir, readdir, realpath, rm, stat } from 'node:fs/promises';
+import os from 'node:os';
 import path from 'node:path';
 
 export function git(cwd, ...args) {
   return new Promise((ok, no) => {
-    execFile('git', args, { cwd, maxBuffer: 64 << 20, windowsHide: true }, (e, out, err) =>
+    execFile('git', args, { cwd, maxBuffer: 64 << 20, windowsHide: true, env: { ...process.env, LC_ALL: 'C' } }, (e, out, err) =>
       (e ? no(new Error((err || e.message).trim())) : ok(out)));
   });
 }
 
 export async function inspect(cwd) {
   let root;
-  try { root = (await git(cwd, 'rev-parse', '--show-toplevel')).trim(); } catch {
-    return { ok: false, error: 'This folder is not a git repository. Run "git init" and make a first commit.' };
+  try { root = (await git(cwd, 'rev-parse', '--show-toplevel')).trim(); } catch (e) {
+    const why = await readdir(cwd).then(() => '', (x) => x.code); if (why === 'EPERM' || why === 'EACCES') return { ok: false, error: process.platform === 'darwin' ? 'Your Mac is not letting sadnji read that folder. Allow it in System Settings, Privacy & Security, Files and Folders.' : 'sadnji is not allowed to read that folder.' }; if (why) return { ok: false, error: 'That folder is gone.' };
+    if (/ENOENT/.test(e.message)) return { ok: false, error: `Git is not installed.${process.platform === 'darwin' ? ' Type xcode-select --install in a terminal, then open sadnji again.' : ' Get it at git-scm.com.'}` }; if (!/not a git repository/.test(e.message)) return { ok: false, error: e.message.replace(/^fatal: /, '').split('\n')[0] };
+    return { ok: false, fresh: true, error: 'This folder has no history yet.' };
   }
+  // A repository further up, such as one left in the home folder by accident, is not this project's: opening it would take in everything there.
+  const here = await realpath(cwd).catch(() => cwd); const up = await realpath(root).catch(() => root);
+  if (up !== here && (wide(up) || !(await git(here, 'ls-files', '.').catch(() => '')).trim())) return { ok: false, fresh: true, error: 'This folder has no history yet.' };
+  if (wide(up)) return { ok: false, error: WIDE };
   let head;
   try { head = (await git(root, 'rev-parse', 'HEAD')).trim(); } catch {
-    return { ok: false, error: 'This repository has no commits yet. Make a first commit.' };
+    return { ok: false, fresh: true, error: 'This folder has no history yet.' };
   }
   const dirty = (await git(root, 'status', '--porcelain')).split('\n').filter(Boolean).length;
   const branch = (await git(root, 'rev-parse', '--abbrev-ref', 'HEAD')).trim();
   return { ok: true, root, head, dirty, branch };
+}
+
+const WIDE = 'That folder holds much more than one project. Choose the folder of the project.';
+const wide = (dir) => { const h = os.homedir(); return dir === path.parse(dir).root || h === dir || h.startsWith(dir + path.sep) || ['Desktop', 'Documents', 'Downloads', 'Library', 'Applications'].some((x) => path.join(h, x) === dir); };
+const SKIP = ['node_modules', '.venv', 'venv', '__pycache__', '.DS_Store', 'Thumbs.db', '.env', '.env.*', '!.env.example', '*.pem', '*.key', '*.p12', 'id_rsa*', 'id_ed25519*']; // what installs again by itself, and what is secret
+const HEAVY = 50 << 20;
+
+/** What is in a folder that has no history yet, without reading any file. */
+async function survey(root) {
+  const heavy = []; let files = 0; const walk = async (dir) => { for (const e of await readdir(dir, { withFileTypes: true }).catch(() => [])) { if (files > 50_000) return; const p = path.join(dir, e.name); if (e.isDirectory()) { if (!['.git', ...SKIP].includes(e.name)) await walk(p); } else if (e.isFile()) { files++; if ((await stat(p).catch(() => ({ size: 0 }))).size > HEAVY) heavy.push(path.relative(root, p).split(path.sep).join('/')); } } };
+  await walk(root); return { files, heavy };
+}
+
+/** Gives a folder its first commit, so agents have a point to start from and to go back to. Adds nothing to the folder itself but .git. */
+export async function begin(dir) {
+  const root = await realpath(dir); if (wide(root)) throw new Error(WIDE); const { files, heavy } = await survey(root); if (files > 50_000) throw new Error('That folder has more than 50,000 files. Choose the folder of one project.');
+  await git(root, 'init', '-q', ...(await stat(path.join(root, '.git')).then(() => [], () => ['-b', 'main']))); const out = (await git(root, 'rev-parse', '--git-path', 'info/exclude')).trim(); await mkdir(path.dirname(path.resolve(root, out)), { recursive: true });
+  await appendFile(path.resolve(root, out), `\n# left out by sadnji\n${[...SKIP, ...heavy.map((f) => `/${f.replace(/[\\*?[\]!# ]/g, '\\$&')}`)].join('\n')}\n`);
+  const who = await git(root, 'config', 'user.email').then((x) => x.trim(), () => ''); const me = who ? [] : ['-c', 'user.name=sadnji', '-c', 'user.email=sadnji@localhost'];
+  await git(root, 'add', '-A'); await git(root, ...me, 'commit', '-q', '--allow-empty', '--no-verify', '-m', 'First commit'); return { files, heavy };
 }
 
 /** An isolated copy of the repo. The user's own folder is never touched. */

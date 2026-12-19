@@ -95,6 +95,7 @@ La vista Security corre escáneres de código abierto que ya tengas instalados (
 
 - **Tus archivos no se tocan.** Cada agente trabaja en su propio worktree de git. Lo que guardas queda en una rama y tú decides si la unes.
 - **Gasta menos tokens.** El revisor solo ve lo que cambió desde la ronda anterior, los lockfiles y binarios no se envían y los registros de pruebas se recortan a los errores. Relay y Handoff son los más baratos; Mix y Fuse construyen todo dos veces, pero Mix une las versiones sin llamar a un modelo, salvo que sus pruebas se contradigan.
+- **Una carpeta sin git también sirve.** Con un botón se crea el primer commit y solo se añade `.git`. Los secretos como `.env` y los archivos de más de 50 MB quedan fuera.
 - **Nadie deja todo esperando.** Si un agente se queda pegado antes de empezar, se vuelve a lanzar una vez. Si se pega después, se detiene y la app te avisa.
 - **Todo es local.** Usa los CLIs que ya tienes con tu sesión. No ve tus llaves ni tiene servidor.
 

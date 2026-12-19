@@ -87,7 +87,7 @@ test('stop kills the agents and cleans up', { skip }, async () => {
 });
 test('says what is wrong with the folder or the machine', { skip }, async () => {
   const l = lab();
-  let r = await l.go({ cables: cables('mix'), project: l.dir }); assert.match((await r.end()).error, /not a git repository/);
+  let r = await l.go({ cables: cables('mix'), project: l.dir }); assert.match((await r.end()).error, /has no history yet/);
   r = await l.go({ cables: [['in', 'claude'], ['claude', 'out']], env: { PATH: '/usr/bin:/bin' } });
   const e = (await r.end()).error; assert.match(e, /Claude is not installed/);
   assert.equal(existsSync(path.join(l.project, 'claude.js')), false);

@@ -8,7 +8,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import pty from 'node-pty';
 import { learn } from './core/court.js';
 import { Run } from './core/runner.js';
-import { inspect, git } from './core/git.js';
+import { begin, inspect, git } from './core/git.js';
 import { usage } from './core/usage.js';
 import { command } from './core/adapters.js';
 import { installed, scan, ownTarget } from './core/scan.js';
@@ -86,8 +86,10 @@ handle('acc:pick', async (agent, id) => { const a = (await accounts(agentOf(agen
 handle('acc:add', async (agent, name) => { const dir = await create(agentOf(agent), str(name, 40)); await choose(agent, { id: path.basename(dir), dir }); return people(); });
 handle('pick', async () => {
   const r = await dialog.showOpenDialog(w, { properties: ['openDirectory'], title: 'Open a git repository' });
-  return r.canceled ? null : openProject(r.filePaths[0]);
+  if (r.canceled) return null; const dir = r.filePaths[0]; const i = await inspect(dir); bare = i.fresh ? dir : null; return bare ? { fresh: path.basename(dir) } : openProject(dir);
 });
+let bare = null; // a folder without history, waiting for a yes
+handle('pick:begin', async () => { if (!bare) throw new Error('Open the folder again.'); const dir = bare; const { heavy } = await begin(dir); bare = null; return { ...await openProject(dir), heavy }; });
 handle('run', async (o) => {
   if (!project) throw new Error('Open a folder first.');
   if (run?.going) throw new Error('A run is already going.');

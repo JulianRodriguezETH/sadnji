@@ -104,9 +104,13 @@ try {
   await w.click('.past .btn'); await w.waitForFunction(() => /FAKE claude TUI --resume abcdef12-real/.test([...document.querySelectorAll('.term')].at(-1)?.textContent));
   await w.click('nav [data-view=usage]'); await w.waitForSelector('.big'); assert.equal(await w.textContent('.big'), '2k');
 
+  // a folder with no history: one press and it is a project
+  const rings = path.join(dir, 'rings'); mkdirSync(rings); writeFileSync(path.join(rings, 'a.js'), '1\n'); const choose = (p) => app.evaluate(({ dialog }, x) => { dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [x] }); }, p); await choose(rings); await w.click('#pick'); await w.waitForFunction(() => /rings has no history yet/.test(document.querySelector('.talk').textContent)); if (shots) { await w.waitForTimeout(900); await w.screenshot({ path: `${shots}/fresh.png` }); }
+  await w.click('.talk button:text-is("Start it here")'); await w.waitForFunction(() => document.querySelector('#pick').textContent === 'rings' && /Both are here, in rings/.test(document.querySelector('.talk').textContent)); assert.equal(execFileSync('git', ['ls-files'], { cwd: rings }).toString().trim(), 'a.js'); await choose(repo); await w.click('#pick'); await w.waitForFunction(() => document.querySelector('#pick').textContent === 'shop-api');
+
   const rejects = await w.evaluate(async () => { const no = async (f) => { try { await f(); return 'allowed'; } catch { return 'blocked'; } }; return [await no(() => window.bridge.termOpen({ kind: 'shell; id' })), await no(() => window.bridge.termOpen({ kind: 'claude', resume: 'x; touch /tmp/x' })), await no(() => window.bridge.run({ prompt: 5 }))]; });
   assert.deepEqual(rejects, ['blocked', 'blocked', 'blocked']);
   assert.throws(() => readFileSync('/tmp/sadnji-pwned')); assert.deepEqual(errors, []);
-  console.log('ok: shared terminal, linking, dashboard, run, keep, mixer, queue, security, pentest guard, terminals, resume, usage, bridge');
+  console.log('ok: shared terminal, linking, dashboard, run, keep, mixer, queue, security, pentest guard, terminals, resume, usage, new project, bridge');
 } finally { await app.close(); }
 execFileSync('rm', ['-rf', dir]);
