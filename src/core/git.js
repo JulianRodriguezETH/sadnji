@@ -1,4 +1,5 @@
 import { execFile } from 'node:child_process';
+import { realpathSync } from 'node:fs';
 import { appendFile, mkdir, readdir, realpath, rm, stat } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
@@ -31,7 +32,7 @@ export async function inspect(cwd) {
 }
 
 const WIDE = 'That folder holds much more than one project. Choose the folder of the project.';
-const wide = (dir) => { const h = os.homedir(); return dir === path.parse(dir).root || h === dir || h.startsWith(dir + path.sep) || ['Desktop', 'Documents', 'Downloads', 'Library', 'Applications'].some((x) => path.join(h, x) === dir); };
+const wide = (dir) => { let h = os.homedir(); try { h = realpathSync(h); } catch { /* as it is */ } return dir === path.parse(dir).root || h === dir || h.startsWith(dir + path.sep) || ['Desktop', 'Documents', 'Downloads', 'Library', 'Applications'].some((x) => path.join(h, x) === dir); };
 const SKIP = ['node_modules', '.venv', 'venv', '__pycache__', '.DS_Store', 'Thumbs.db', '.env', '.env.*', '!.env.example', '*.pem', '*.key', '*.p12', 'id_rsa*', 'id_ed25519*']; // what installs again by itself, and what is secret
 const HEAVY = 50 << 20;
 
