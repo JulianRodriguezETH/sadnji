@@ -2,21 +2,23 @@ import { spawn } from 'node:child_process';
 import { EventEmitter } from 'node:events';
 import { createInterface } from 'node:readline';
 import { randomBytes } from 'node:crypto';
+import { readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { command, parse, verdict } from './adapters.js';
 import { plan, NAMES } from './plan.js';
 import * as P from './prompts.js';
 import * as G from './git.js';
 import { slim, slimLog, tokens } from './lean.js';
-import { Mixer, borrow } from './mixer.js';
+import { Mixer, borrow, isTest } from './mixer.js';
+import { decide, points, touched, votes, without } from './court.js';
 
 const win = process.platform === 'win32';
 
 /** One run of a patch. Emits 'event' with plain objects the interface can draw. */
 export class Run extends EventEmitter {
-  constructor({ project, prompt, cables, rounds, testCmd, treeRoot, env = process.env }) {
+  constructor({ project, prompt, cables, rounds, testCmd, treeRoot, env = process.env, rules = [] }) {
     super();
-    Object.assign(this, { project, prompt, testCmd, treeRoot, env });
+    Object.assign(this, { project, prompt, testCmd, treeRoot, env, rules });
     this.id = randomBytes(4).toString('hex');
     this.plan = plan(cables, { rounds });
     this.kids = new Set();
@@ -27,7 +29,7 @@ export class Run extends EventEmitter {
     this.stopped = false;
   }
 
-  say(e) { this.emit('event', { run: this.id, at: Date.now(), ...e }); }
+  say(e) { if (this.quiet && e.type !== 'court') return; this.emit('event', { run: this.id, at: Date.now(), ...e }); }
 
   async start() {
     const p = this.plan;
@@ -83,7 +85,7 @@ export class Run extends EventEmitter {
   }
 
   // ---- operations, one per step kind in plan.js ----
-  build({ agent, lane }) { return this.ask(agent, lane, 'builds', 'write', P.build(this.prompt, this.plan.finals.length > 1)); }
+  build({ agent, lane }) { return this.ask(agent, lane, 'builds', 'write', P.build(this.prompt, this.plan.finals.length > 1, this.rules)); }
 
   async learn({ agent, lane, from }) {
     const d = await this.snapshot(from);
@@ -203,8 +205,12 @@ export class Run extends EventEmitter {
     return child;
   }
 
-  stop() {
-    this.stopped = true;
+  stop() { this.stopped = true; this.kill(); }
+
+  /** Stops what the mixer is doing, not the run: the mix stays. */
+  hold() { this.held = true; this.mixer?.stop(); this.kill(); }
+
+  kill() {
     for (const c of this.kids) {
       if (!c.pid) continue;
       if (win) spawn('taskkill', ['/pid', String(c.pid), '/T', '/F'], { windowsHide: true });
@@ -215,6 +221,38 @@ export class Run extends EventEmitter {
       }
     }
   }
+
+  // ---- when no mix passes: the ruling ----
+  async settle(cmd, forced = {}) {
+    const m = this.mixer; m.resume(); this.held = false; this.quiet = true; m.final = null; const halt = () => { if (this.held || this.stopped) throw new Error('Stopped'); };
+    try {
+      const pts = points(await m.clash(cmd)).slice(0, 16); halt(); if (!pts.length) return null; this.say({ type: 'court', step: 'judge', n: pts.length });
+      if (!this.trees.court) { const dir = path.join(this.treeRoot, `${this.id}-court`); await G.addTree(this.repo.root, this.repo.head, dir); this.trees.court = dir; }
+      const dir = this.trees.court; const put = async (t) => { await G.git(dir, 'read-tree', '--reset', '-u', t); await G.git(dir, 'clean', '-fdq'); };
+      const key = pts.map((p) => p.id).join(); if (this.ballots?.key !== key && pts.some((p) => !Object.hasOwn(forced, p.id))) {
+        await put(this.repo.head); const all = await Promise.allSettled(['claude', 'codex'].map((a) => this.ask(a, 'court', 'judges', 'read', P.court(this.prompt, pts, this.rules), { fresh: true }))); halt(); const ok = all.filter((x) => x.status === 'fulfilled').map((x) => votes(x.value.text, pts.length));
+        if (!ok.length) throw all[0].reason; this.ballots = { key, list: ok };
+      }
+      const ruled = decide(pts, this.ballots?.key === key ? this.ballots.list : [], forced); const top = await m.closest(cmd, ruled); halt();
+      for (const p of ruled) if (p.keep === null) { p.keep = !top.open.includes(p.id); p.why = p.keep ? 'No side won, and the mix passes it.' : 'No side won, and this gave the smallest mix.'; }
+
+      // Build it: the mix, the tests of both, minus the ones that lost.
+      const { tree, moved } = await m.court(top.pick); await put(tree); await borrow(this.repo.root, dir); const at = (p) => (p.judge === 'codex' && moved[p.file]) || p.file; const tests = async () => Promise.all((await G.git(dir, 'ls-files', '-co', '--exclude-standard', '-z')).split('\0').filter((f) => f && isTest(f)).map((f) => readFile(path.join(dir, f), 'utf8').catch(() => '')));
+      const before = await tests(); const gone = ruled.filter((p) => !p.keep).map((p) => ({ ...p, file: at(p) })); const left = [];
+      for (const p of gone) { const f = p.file && path.join(dir, p.file); const t = f && (await readFile(f, 'utf8').catch(() => null)); const cut = t && without(t, p.name); if (cut) await writeFile(f, cut); else left.push(p); }
+      const order = Object.values(top.pick).filter((x) => x === 'codex').length * 2 > Object.keys(top.pick).length ? ['codex', 'claude'] : ['claude', 'codex']; let who = null; let out = null; let pass = false;
+      for (let i = 0; i < 4; i++) {
+        halt(); await G.git(dir, 'add', '-A'); const snap = await G.writeTree(dir); this.say({ type: 'court', step: 'test', n: pts.length }); const r = left.length && !i ? { code: 1, output: 'Not run yet: the tests that lost are still there.' } : await this.shell(cmd, dir); halt(); const bad = touched(before, await tests(), ruled);
+        if (r.code === 0 && !bad.length) { m.final = { key: m.keyOf(top.pick), tree: snap, cmd }; pass = true; break; } if (i === 3) break;
+        const say = bad.length && i ? P.restore(bad.map((n) => ruled.find((p) => p.name === n) ?? { name: n })) : i && out ? P.testFailed(cmd, slimLog(r.output).text) : P.settle(this.prompt, ruled.filter((p) => p.keep), left.length ? left : gone, cmd, slimLog(r.output).text);
+        for (const a of who ? [who] : order) { this.say({ type: 'court', step: 'fix', who: a, n: pts.length }); try { out = await this.ask(a, 'court', 'settles', 'write', say); who = a; break; } catch (e) { halt(); if (a === order[1] || who) throw e; } }
+      }
+      this.ruled = ruled; return { points: ruled, pick: top.pick, pass, by: who };
+    } catch (e) { if (this.held) throw new Error('Stopped'); throw e; } finally { this.quiet = false; }
+  }
+
+  /** What this run taught, to remember once the user keeps the result. */
+  lessons() { return this.mixer?.final ? this.ruled.map((p) => `${p.keep ? 'Yes' : 'No'}: ${p.name}${p.by === 'mix' ? '' : `. ${p.why}`}`.slice(0, 240)) : []; }
 
   // ---- results ----
   get title() { return this.prompt.trim().split('\n')[0].slice(0, 70); }

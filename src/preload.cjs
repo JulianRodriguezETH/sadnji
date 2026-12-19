@@ -2,7 +2,7 @@ const { contextBridge, ipcRenderer: ipc, webUtils } = require('electron');
 const call = (n) => (...a) => ipc.invoke(n, ...a);
 contextBridge.exposeInMainWorld('bridge', {
   info: call('info'), pickProject: call('pick'), run: call('run'), stop: call('stop'), keep: call('keep'), discard: call('discard'),
-  mixLook: call('mix:look'), mixCheck: call('mix:check'), mixBest: call('mix:best'), mixStop: call('mix:stop'), mixSave: call('mix:save'), mixClash: call('mix:clash'),
+  mixLook: call('mix:look'), mixCheck: call('mix:check'), mixBest: call('mix:best'), mixStop: call('mix:stop'), mixSave: call('mix:save'), mixClash: call('mix:clash'), mixSettle: call('mix:settle'), mixForget: call('mix:forget'),
   hubList: call('hub:list'), hubSearch: call('hub:search'), agentGet: call('agent:get'), accList: call('acc:list'), accPick: call('acc:pick'), accAdd: call('acc:add'), duoSend: call('duo:send'), duoStop: call('duo:stop'), duoAgain: call('duo:again'), duoMerge: call('duo:merge'), duoLink: call('duo:link'), onDuo: (f) => ipc.on('duo', (_, e) => f(e)), hubAbout: call('hub:about'), secTools: call('sec:tools'), secScan: call('sec:scan'), mixAudit: call('mix:audit'),
   fileTake: (file, bytes, look) => { const p = webUtils.getPathForFile(file); return ipc.invoke('file:take', p, p ? null : bytes, file.name, look); },
   usage: call('usage'), termOpen: call('term:open'),

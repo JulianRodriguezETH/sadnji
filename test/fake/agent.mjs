@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Stands in for both CLIs in tests. It speaks their real output formats.
-import { appendFileSync, writeFileSync, existsSync } from 'node:fs';
+import { appendFileSync, mkdirSync, writeFileSync, existsSync } from 'node:fs';
 import path from 'node:path';
 const me = path.basename(process.argv[1]).replace(/\.\w+$/, '');
 const args = process.argv.slice(2);
@@ -12,10 +12,15 @@ if (process.env.FAKE_BROKEN === me) { console.error('not signed in'); process.ex
 const readOnly = args.includes('read-only') || args.includes('--tools');
 const round = Number(process.env.FAKE_APPROVE_AT ?? 1);
 let text = 'done';
-if (readOnly) text = prompt.includes(`fix${round - 1}`) || round === 1 ? 'Good.\nVERDICT: APPROVED' : 'app.js: missing case\nVERDICT: CHANGES';
+if (readOnly && prompt.includes('Rule on each one')) text = [...prompt.matchAll(/^POINT (\d+): "(.+)"$/gm)].map(([, n, name]) => `POINT ${n}: ${/^refuses \$15/.test(name) ? 'DROP | TASK | The task gives $15 as an example of a price.' : /words/.test(name) ? 'KEEP | SENSE | A word is not a price, and silence would hide the mistake.' : 'KEEP | TASK | The task gives $15 as an example of a price.'}`).join('\n');
+else if (readOnly) text = prompt.includes(`fix${round - 1}`) || round === 1 ? 'Good.\nVERDICT: APPROVED' : 'app.js: missing case\nVERDICT: CHANGES';
 else if (prompt.includes('reviewed your change')) { let i = 1; while (existsSync(`fix${i}.txt`)) i++; writeFileSync(`fix${i}.txt`, `fix${i}\n`); }
 else if (prompt.includes('test command failed')) writeFileSync('pass', '');
-else writeFileSync(`${me}.js`, `// by ${me}\n`);
+else if (prompt.includes('Read prices')) { // two versions that contradict each other, then the ruling
+  const head = "import test from 'node:test';\nimport assert from 'node:assert/strict';\nimport { price } from '../price.mjs';\n\n"; const t = (n, b) => `test('${n}', () => {\n  ${b}\n});\n`;
+  if (prompt.includes('Make the ruling true')) writeFileSync('price.mjs', "export function price(text) {\n  const n = Number(text.replace('$', ''));\n  if (Number.isNaN(n)) throw new Error('Not a price');\n  return n;\n}\n");
+  else { mkdirSync('test', { recursive: true }); writeFileSync('price.mjs', me === 'claude' ? "export const price = (text) => Number(text.replace('$', ''));\n" : "export function price(text) {\n  if (!/^\\$\\d+\\.\\d\\d$/.test(text)) throw new Error('Not a price');\n  return Number(text.slice(1));\n}\n"); writeFileSync('test/price.test.mjs', head + (me === 'claude' ? t('reads $15 without cents', "assert.equal(price('$15'), 15);") : t('refuses $15 without cents', "assert.throws(() => price('$15'));") + t('refuses words', "assert.throws(() => price('$abc'));"))); }
+} else writeFileSync(`${me}.js`, `// by ${me}\n`);
 const out = (o) => console.log(JSON.stringify(o));
 if (me === 'claude') {
   out({ type: 'system', subtype: 'init', session_id: 'claude-session-1', model: 'm' });

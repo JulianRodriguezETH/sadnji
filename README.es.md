@@ -30,7 +30,19 @@ Un modelo no es buen juez de su propio trabajo. Por eso los dos escriben el camb
 - **Blind pick** te enseña las dos versiones sin decir de quién es cada una. Eliges, y al final descubres a quién preferiste. La cuenta se guarda en tu equipo.
 - **Save to my folder** une la mezcla a tu rama actual.
 
-Mezclar es git y tu comando de pruebas. No llama a ningún modelo, así que no gasta tokens.
+Mezclar es git y tu comando de pruebas, así que no gasta tokens. Hay una excepción, y es la sección que sigue.
+
+## Cuando se contradicen
+
+A veces ninguna mezcla puede pasar, porque uno prueba que `$15` es un precio válido y el otro prueba que no. La app lo resuelve sola:
+
+1. Claude y Codex deciden cada punto en disputa, solo con permiso de lectura y sin saber quién escribió cada prueba. Lo que dice tu tarea pesa más que lo que ya hace el proyecto, y eso pesa más que el sentido común. Si empatan, la prueba se queda cuando la mezcla más cercana ya la pasa.
+2. Las pruebas que perdieron se quitan. Si la mezcla más cercana aún falla las demás, un agente la corrige, en tres intentos como máximo.
+3. Tu comando de pruebas real decide si funcionó. Si un agente borra o cambia una prueba que cuenta, su arreglo se rechaza.
+
+**Clash** muestra entonces cada decisión con su razón, y puedes voltear cualquiera. Al guardar, la app recuerda las decisiones de ese proyecto y se las da a los dos la próxima vez. **Forget them** borra la lista.
+
+Gasta dos llamadas cortas, más una por cada arreglo, y solo cuando ninguna mezcla pasa.
 
 ## El tablero
 
@@ -67,7 +79,7 @@ La vista Security corre escáneres de código abierto que ya tengas instalados (
 | **Handoff** | Uno empieza y el otro termina sobre los mismos archivos. |
 
 - **Tus archivos no se tocan.** Cada agente trabaja en su propio worktree de git. Lo que guardas queda en una rama y tú decides si la unes.
-- **Gasta menos tokens.** El revisor solo ve lo que cambió desde la ronda anterior, los lockfiles y binarios no se envían y los registros de pruebas se recortan a los errores. Relay y Handoff son los más baratos; Mix y Fuse construyen todo dos veces, pero Mix une las versiones sin llamar a un modelo.
+- **Gasta menos tokens.** El revisor solo ve lo que cambió desde la ronda anterior, los lockfiles y binarios no se envían y los registros de pruebas se recortan a los errores. Relay y Handoff son los más baratos; Mix y Fuse construyen todo dos veces, pero Mix une las versiones sin llamar a un modelo, salvo que sus pruebas se contradigan.
 - **Todo es local.** Usa los CLIs que ya tienes con tu sesión. No ve tus llaves ni tiene servidor.
 
 Ten en cuenta que las pruebas corren en tu equipo con tus permisos, sobre código escrito por un agente, que los agentes parten de tu último commit y que una mezcla vale lo que valgan sus pruebas.

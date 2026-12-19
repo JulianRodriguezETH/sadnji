@@ -178,6 +178,7 @@ prompt.oninput = () => store.set('prompt', prompt.value); cmd.oninput = () => ke
 prompt.onkeydown = (e) => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); $('#run').click(); } };
 
 function reset() {
+  S.court = null;
   Object.assign(S, { sought: false, blocks: [], lanes: null, stems: null, pick: null, notes: [], error: null, saved: 0, tok: { claude: [0, 0], codex: [0, 0] }, lastTest: null }); $('.sheet').hidden = true; $('.arr').hidden = true; $('.arr').dataset.r = '';
   for (const a of ['claude', 'codex']) { $('.now', mod(a)).textContent = ''; $('.tok', mod(a)).textContent = ''; } for (const a of ['claude', 'codex', 'test']) glow(a);
   $('.msg', mod('test')).textContent = ''; $('.msg', mod('out')).textContent = '';
@@ -221,7 +222,7 @@ function onRun(e) {
     const ok = e.verdict === 'APPROVED'; S.notes.push(`${NAMES[e.agent]}, round ${e.round}: ${e.text.replace(/\W*VERDICT:.*$/im, '').trim()}`); now(e.agent, ok ? 'Approved' : 'Sent back with notes'); if (ok) fig.burst();
   } else if (e.type === 'tested') {
     S.lastTest = e.pass; const m = $('.msg', mod('test')); m.innerHTML = `<b>${e.pass ? 'Pass' : 'Fail'}</b>${esc(e.output.trim().split('\n').pop().slice(0, 80))}`; replay(m, 'swap'); if (e.pass) fig.burst();
-  } else if (e.type === 'mixing') mixing(e); else if (e.type === 'note') { S.notes.push(e.text); toast(esc(e.text), 6000); } else if (e.type === 'done') { S.lanes = e.lanes; S.stems = e.stems ?? null; S.saved = e.saved ?? 0; finish(true); outCard(); if (S.stems && S.view === 'rack') setTimeout(() => S.stems && S.view === 'rack' && go('mix'), 1300); } else if (e.type === 'failed') { S.error = e.error; finish(false); put($('.msg', mod('out')), e.error); }
+  } else if (e.type === 'mixing') mixing(e); else if (e.type === 'court') courting(e); else if (e.type === 'note') { S.notes.push(e.text); toast(esc(e.text), 6000); } else if (e.type === 'done') { S.lanes = e.lanes; S.stems = e.stems ?? null; S.saved = e.saved ?? 0; finish(true); outCard(); if (S.stems && S.view === 'rack') setTimeout(() => S.stems && S.view === 'rack' && go('mix'), 1300); } else if (e.type === 'failed') { S.error = e.error; finish(false); put($('.msg', mod('out')), e.error); }
 }
 function finish(good) {
   for (const b of S.blocks) if (!b.end) { b.end = Date.now() - S.t0; b.ok = false; }
@@ -278,7 +279,7 @@ function lamps(state) { if (state?.project !== undefined) state = { claude: stat
 function face(k) { S.face = k; $('.code pre').hidden = k !== 'mix'; $('.pairs').hidden = k === 'mix'; $('#clash').setAttribute('aria-pressed', String(k === 'clash')); $('#v-mix').classList.toggle('hush', k === 'blind'); $('#blind').textContent = k === 'blind' ? 'Leave' : 'Blind pick'; }
 async function clash() { // each version against the other's tests, so you see what they disagree about
   if (S.face === 'clash') { face('mix'); blend(); return; } if (S.seek) return; const c = $('#mixcmd').value.trim(); if (!c) { $('.cmdline').hidden = false; $('#mixcmd').focus(); toast('Type the command that runs your tests.'); return; }
-  asked++; face('clash'); const box = $('.pairs'); box.innerHTML = ''; speak('Looking for where they disagree.', false, mixSay); const my = asked; let r; try { r = await api.mixClash(c); } catch (e) { if (my === asked) { face('mix'); toast(esc(clean(e))); } return; } if (my !== asked || S.face !== 'clash') return;
+  asked++; face('clash'); const box = $('.pairs'); box.innerHTML = ''; if (S.court) { rulings(); return; } speak('Looking for where they disagree.', false, mixSay); const my = asked; let r; try { r = await api.mixClash(c); } catch (e) { if (my === asked) { face('mix'); toast(esc(clean(e))); } return; } if (my !== asked || S.face !== 'clash') return;
   const n = r.reduce((t, x) => t + Math.max(1, x.fails.length), 0); speak(n ? `They clash on ${n} ${n === 1 ? 'point' : 'points'}.` : 'No clash. Each version passes the other’s tests.', false, mixSay);
   box.innerHTML = r.map((x) => `<section class="vs ${x.judge}"><h3><b class="${x.judge}">${NAMES[x.judge]}</b> proves <b class="${x.who}">${NAMES[x.who]}</b> wrong</h3>${x.fails.map((f) => `<article><h4>${esc(f.name)}</h4>${f.code ? `<pre>${esc(f.code)}</pre>` : ''}</article>`).join('') || `<article><pre>${esc(x.output)}</pre></article>`}</section>`).join('');
 }
@@ -333,11 +334,26 @@ async function audit(my) { // tests say it works, the scanners say whether it op
   if (!n) { speak(`${was} No new security findings.`, false, mixSay); return; } bg.classList.remove('sun'); speak(`${was} It adds ${n} security ${n === 1 ? 'finding' : 'findings'}.`, true, mixSay); S.finds = r.added; mixSay.title = r.added.map((f) => `${f.file}: ${f.title}`).join('\n'); toast(`${esc(r.added[0].title)} <code>${esc(r.added[0].file)}</code>`, 9000);
 }
 function mixing(e) { S.pick = e.pick; drawStems(); setFader(position(S.pick)); lamps(e.suites); speak(`Mix ${e.i} of ${e.of}`, false, mixSay); }
+// No mix passes, so the tests contradict each other. Both rule on them without names, one puts it together, and the tests run again.
+function courting(e) { const k = e.n === 1 ? 'one point' : `${e.n} points`; fig.want = e.step === 'judge' ? [1, 1, 0] : e.step === 'fix' ? [e.who === 'claude' ? 1 : 0.2, e.who === 'codex' ? 1 : 0.2, 0] : [0.4, 0.4, 0]; speak(e.step === 'judge' ? `They disagree on ${k}. Both are ruling, without names.` : e.step === 'fix' ? `Ruled. ${NAMES[e.who]} is putting it together.` : 'Testing the result.', false, mixSay); }
+async function settle(c, forced) {
+  let r; try { r = await api.mixSettle(c, forced); } catch (e) { const t = clean(e); if (t !== 'Stopped') toast(`They could not rule on it. ${esc(t)}`, 8000); return false; } if (!r) return false;
+  S.court = { ...r, forced: forced ?? {} }; S.pick = r.pick; S.seek = false; S.settle = 0; const n = r.points.length; const k = n === 1 ? 'one point' : `${n} points`; face('mix'); await blend({ text: r.pass ? `They disagreed on ${k}. Settled, and every test passes.` : `They disagreed on ${k}. It is ruled, but a test still fails.` }); return true;
+}
+function rulings() { // what was decided and why, and a way to overrule it
+  const { points, pass, known } = S.court; const n = points.filter((p) => p.keep).length; speak(pass ? `${points.length} ${points.length === 1 ? 'ruling' : 'rulings'}, made without names.` : 'This is how they ruled.', false, mixSay);
+  $('.pairs').innerHTML = `${points.map((p, i) => `<section class="vs ruling ${p.judge}"><article><h4>${esc(p.name)}</h4><p><b class="${p.keep ? 'in' : 'out'}">${p.keep ? 'Counts' : 'Dropped'}</b> ${esc(p.why)}</p>${p.code ? `<pre>${esc(p.code)}</pre>` : ''}<button class="key soft" data-flip="${i}">${p.keep ? 'Drop it' : 'Make it count'}</button></article></section>`).join('')}${known ? `<p class="law">${known} earlier ${known === 1 ? 'ruling is' : 'rulings are'} remembered for this project. <button class="key soft" id="forget">Forget them</button></p>` : ''}`;
+  $$('[data-flip]').forEach((b) => { b.onclick = async () => { if (S.seek) return; const p = points[b.dataset.flip]; const c = $('#mixcmd').value.trim(); const was = S.court; seeking(true); face('mix'); if (!await settle(c, { ...was.forced, [p.id]: !p.keep })) { S.court = was; blend(); } seeking(false); }; });
+  if ($('#forget')) $('#forget').onclick = async () => { await api.mixForget(); S.court.known = 0; rulings(); toast('Forgotten.'); };
+}
+function seeking(on) { S.seek = on; if (on) { asked++; bg.classList.remove('sun'); } else S.settle = undefined; $('#best').textContent = on ? 'Stop' : 'Best mix'; $('#mixsave').disabled = on; }
 async function seek() {
   if (S.seek) { api.mixStop(); return; } const c = $('#mixcmd').value.trim(); if (!c) { $('.cmdline').hidden = false; $('#mixcmd').focus(); toast('Type the command that runs your tests.'); return; }
-  S.seek = true; asked++; $('#best').textContent = 'Stop'; $('#mixsave').disabled = true; face('mix'); bg.classList.remove('sun');
-  try { const r = await api.mixBest(c); S.pick = r.pick; S.seek = false; S.settle = 0; if (!r.passed) $('.cmdline').hidden = false; const n = `${r.passed} of ${r.tried} mixes ${r.passed === 1 ? 'passes' : 'pass'} every test.`; await blend({ text: r.pass ? `${n} ${r.passed === 1 ? 'This one.' : 'This is the smallest.'}` : 'No mix passes every test. This one comes closest.' }); } catch (e) { S.seek = false; toast(esc(clean(e))); blend(); }
-  S.seek = false; S.settle = undefined; $('#best').textContent = 'Best mix'; $('#mixsave').disabled = false;
+  seeking(true); face('mix');
+  S.court = null;
+  try {
+    const r = await api.mixBest(c); S.pick = r.pick; if (!r.pass && r.suites.claude !== undefined && r.suites.codex !== undefined && await settle(c)) return; S.seek = false; S.settle = 0; if (!r.passed) $('.cmdline').hidden = false; const n = `${r.passed} of ${r.tried} mixes ${r.passed === 1 ? 'passes' : 'pass'} every test.`; await blend({ text: r.pass ? `${n} ${r.passed === 1 ? 'This one.' : 'This is the smallest.'}` : 'No mix passes every test. This one comes closest.' });
+  } catch (e) { S.seek = false; toast(esc(clean(e))); blend(); } finally { seeking(false); }
 }
 function openMix() {
   const c = $('#mixcmd'); c.value = cmd.value || (api.web ? 'npm test' : ''); $('.cmdline').hidden = !!c.value.trim(); S.by = null; S.shown = null; S.pick ??= defaults(S.stems, 0); $('#mixsave').hidden = !!api.web || demo(); $('#mixtoss').textContent = demo() ? 'Start over' : 'Discard'; face('mix');

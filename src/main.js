@@ -90,7 +90,7 @@ handle('run', async (o) => {
   if (!project) throw new Error('Open a folder first.');
   if (run?.going) throw new Error('A run is already going.');
   await drop();
-  const r = new Run({ project: project.root, prompt: str(o.prompt, 100_000), cables: o.cables, rounds: Math.max(1, Math.min(5, Number(o.rounds) || 3)), testCmd: str(o.testCmd ?? '', 2000), treeRoot: trees, env: mineEnv() });
+  const r = new Run({ project: project.root, prompt: str(o.prompt, 100_000), cables: o.cables, rounds: Math.max(1, Math.min(5, Number(o.rounds) || 3)), testCmd: str(o.testCmd ?? '', 2000), treeRoot: trees, env: mineEnv(), rules: await law() });
   run = r; r.going = true;
   r.on('event', (e) => send('run', e));
   r.ended = r.start().finally(() => { r.going = false; });
@@ -98,18 +98,26 @@ handle('run', async (o) => {
 handle('stop', () => run?.stop());
 handle('keep', async (lane) => { const b = await run.keep(str(lane, 10)); run = null; return b; });
 
+// What was settled before in each project, so both start from it the next time.
+async function law(list) {
+  const f = path.join(app.getPath('userData'), 'rules.json'); const all = await readFile(f, 'utf8').then(JSON.parse).catch(() => ({})); if (!project) return []; if (!list) return Array.isArray(all[project.root]) ? all[project.root].filter((x) => typeof x === 'string') : [];
+  all[project.root] = list; await mkdir(path.dirname(f), { recursive: true }); await writeFile(f, JSON.stringify(all)); return list;
+}
+
 // The mixer. Picks come from the page, so only known files and sides get through.
 const mixer = () => { if (!run?.mixer) throw new Error('There is nothing to mix.'); return run.mixer; };
 const picks = (p) => { const ok = {}; for (const s of mixer().view()) if (['claude', 'both', 'codex'].includes(p?.[s.file])) ok[s.file] = p[s.file]; return ok; };
 handle('mix:look', async (p) => (await mixer().look(picks(p))).text);
 handle('mix:check', (p, cmd) => { mixer().resume(); return mixer().check(picks(p), str(cmd, 2000)); });
 handle('mix:best', (cmd) => mixer().best(str(cmd, 2000), (e) => send('run', { type: 'mixing', ...e })));
-handle('mix:stop', () => mixer().stop());
+handle('mix:stop', () => { mixer(); run.hold(); });
+handle('mix:settle', async (cmd, forced) => { const r = run; mixer(); if (r.settling) throw new Error('It is already settling.'); r.settling = true; const f = {}; for (const [k, v] of Object.entries(forced ?? {}).slice(0, 50)) f[str(k, 600)] = !!v; try { const x = await r.settle(str(cmd, 2000), f); return x && { ...x, known: (await law()).length }; } finally { r.settling = false; } });
+handle('mix:forget', () => law([]));
 handle('mix:clash', (cmd) => mixer().clash(str(cmd, 2000)));
 handle('mix:save', async (p) => { // into the user's folder, on the branch they are on
-  const m = mixer(); const root = run.repo.root; const b = await m.keep(picks(p), run.branch); run.mixer = null; await drop();
+  const m = mixer(); const root = run.repo.root; const learned = m.settled(picks(p)) ? run.lessons() : []; const b = await m.keep(picks(p), run.branch); run.mixer = null; await drop();
   try { await git(root, 'merge', '--no-edit', b); } catch (e) { await git(root, 'merge', '--abort').catch(() => {}); throw new Error(`Git could not combine it with your folder: ${e.message.split('\n')[0]} The work is safe on ${b}.`); }
-  await git(root, 'branch', '-d', b).catch(() => {}); return (await inspect(root)).branch;
+  if (learned.length) await law([...new Set([...(await law()), ...learned])].slice(-30)); await git(root, 'branch', '-d', b).catch(() => {}); return (await inspect(root)).branch;
 });
 handle('discard', drop);
 // Security: scanners read a clean copy of the last commit, never the user's folder.

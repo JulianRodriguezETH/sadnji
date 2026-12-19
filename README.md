@@ -30,7 +30,19 @@ A model is a poor judge of its own work. So both agents write the change **and**
 - **Blind pick** shows both versions without saying who wrote them. You choose, and find out at the end whose work you prefer. The count stays on your computer.
 - **Save to my folder** merges the mix into your current branch.
 
-Mixing is git and your own test command. No model is called, so it costs no tokens.
+Mixing is git and your own test command, so it costs no tokens. There is one exception, and it is the next section.
+
+## When they contradict each other
+
+Sometimes no blend can pass, because one agent tests that `$15` is a valid price and the other tests that it is not. The app settles that by itself:
+
+1. Claude and Codex each rule on every point in dispute, with read access only and without being told who wrote which test. The wording of your task weighs more than what the project already does, and that weighs more than common sense. On a tie, the test stays if the closest blend already passes it.
+2. Tests that lost are taken out. If the closest blend still fails the rest, one agent fixes it, in up to three tries.
+3. Your real test command decides whether it worked. An agent that deletes or changes a test that counts is turned down.
+
+**Clash** then lists every ruling with its reason, and you can flip any of them. When you save, the app remembers the rulings for that project and gives them to both agents next time. **Forget them** clears the list.
+
+This takes two short calls, plus one for each fix, and only when no blend passes.
 
 ## The dashboard
 
@@ -101,7 +113,7 @@ Two models cost more than one, so the app is careful about what it sends:
 - Claude reviewers start without MCP servers.
 - A run stops as soon as the reviewer approves.
 
-Relay and Handoff are the cheapest. Mix and Fuse build everything twice, but Mix then combines the two without calling a model.
+Relay and Handoff are the cheapest. Mix and Fuse build everything twice, but Mix then combines the two without calling a model, unless their tests contradict each other.
 
 ## The figure
 
@@ -151,7 +163,7 @@ npm run dist      # installers in release/
 npm run test:packaged -- <program>   # opens a packaged app and checks it
 ```
 
-`src/core` turns cables into steps and runs them, and `src/core/mixer.js` does the mixing. `src/ui` is the interface. `src/main.js` joins both. `art/` holds the programs that make the background, the figure and the app icon. The mixer's frame, its knob, the round run button and the small red icons were drawn with Kling AI from briefs written for this app, then cut or traced by the scripts there.
+`src/core` turns cables into steps and runs them, `src/core/mixer.js` does the mixing and `src/core/court.js` counts the rulings. `src/ui` is the interface. `src/main.js` joins both. `art/` holds the programs that make the background, the figure and the app icon. The mixer's frame, its knob, the round run button and the small red icons were drawn with Kling AI from briefs written for this app, then cut or traced by the scripts there.
 
 ## License
 
