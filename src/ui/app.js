@@ -33,11 +33,11 @@ const same = (a, b) => a.length === b.length && a.every((x) => b.some((y) => x[0
 const copyPatch = (p) => p.cables.map((c) => [...c]);
 
 const saved = store.get('cables', null);
-const S = { cables: Array.isArray(saved) && saved.length < 20 && saved.every((x) => Array.isArray(x) && canPlug(x[0], x[1])) ? saved : copyPatch(PATCHES[0]), rounds: store.get('rounds', 2), run: null, blocks: [], project: null, notes: [], lanes: null };
+const S = { cables: Array.isArray(saved) && saved.length < 20 && saved.every((x) => Array.isArray(x) && canPlug(x[0], x[1])) ? saved : copyPatch(PATCHES[0]), rounds: store.get('rounds', 2), run: null, blocks: [], project: null, notes: [], lanes: null, brain: {} };
 
 // ---------- page ----------
 const jack = (m, d) => `<button class="jack" data-mod="${m}" data-dir="${d}" title="${d === 'in' ? 'In' : 'Out'}" aria-label="${NAMES[m]} ${d === 'in' ? 'input' : 'output'}"></button>`;
-const agent = (a) => `<section class="mod glass in-up" data-mod="${a}"><h3>${NAMES[a]}</h3><p class="now"></p><p class="tok"></p><div class="jacks">${jack(a, 'in')}${jack(a, 'out')}</div></section>`;
+const agent = (a) => `<section class="mod glass in-up" data-mod="${a}"><h3>${NAMES[a]}<small></small></h3><p class="now"></p><p class="tok"></p><div class="jacks">${jack(a, 'in')}${jack(a, 'out')}</div></section>`;
 const shape = (d) => `<svg viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`; const PLAY = icon('run'); const STOP = shape('<path d="M5 5h14v14H5z"/>');
 // The speaker is a solid block of clear glass seen at an angle (art/icons.py works out its walls)
 const walls = (m, k) => m.map(([o, d]) => `<path d="${d}" opacity="${Math.min(1, o * k).toFixed(2)}"/>`).join('');
@@ -392,14 +392,17 @@ function hello() {
   const w = $('#where'); if (w) w.onclick = () => $('#pick').click();
 }
 // Accounts: pick any Claude or Codex login of this computer, or add one
-function names1() { for (const a of ['claude', 'codex']) { const p = S.acc?.[a]; const on = p?.list.find((x) => x.id === p.on); $(`[data-acc=${a}] small`).textContent = on && (p.list.length > 1 || on.id !== 'default') ? on.name : ''; } }
+function names1() { for (const a of ['claude', 'codex']) { const p = S.acc?.[a]; const on = p?.list.find((x) => x.id === p.on); const m = S.brain?.[a] ?? ''; $(`[data-acc=${a}] small`).textContent = [on && (p.list.length > 1 || on.id !== 'default') ? on.name : '', m].filter(Boolean).join(', '); $(`[data-mod=${a}] h3 small`).textContent = m; } }
 const noMenu = () => $('.accs')?.remove();
 async function menu(agent) {
   const was = $('.accs')?.dataset.a; noMenu(); if (was === agent) return; S.acc = await api.accList(); names1(); const { on, list } = S.acc[agent]; const m = document.createElement('div'); m.className = `accs ${agent}`; m.dataset.a = agent;
-  m.innerHTML = `${list.map((x) => `<button data-id="${esc(x.id)}" aria-pressed="${x.id === on}"><b>${esc(x.name)}</b><span>${esc(x.user || (x.id === 'default' ? `the one you get by typing ${agent}` : x.id))}</span></button>`).join('')}<form><input type="text" aria-label="Name of the new account" placeholder="Add another: write a name" maxlength="20" spellcheck="false"></form>`; pairEl.append(m); const at = $(`[data-acc=${agent}]`); m.style.left = `${Math.min(at.offsetLeft, pairEl.clientWidth - m.offsetWidth - 10)}px`; m.style.top = `${at.offsetTop + at.offsetHeight + 8}px`;
+  m.innerHTML = `<h4>Model</h4><div class="brains"><button data-m="" aria-pressed="${!S.brain[agent]}"><b>Default</b><span>the one ${NAMES[agent]} uses by itself</span></button></div><form class="own"><input type="text" aria-label="Name of another model" placeholder="Another: write its name" maxlength="80" spellcheck="false"></form><h4>Account</h4>${list.map((x) => `<button data-id="${esc(x.id)}" aria-pressed="${x.id === on}"><b>${esc(x.name)}</b><span>${esc(x.user || (x.id === 'default' ? `the one you get by typing ${agent}` : x.id))}</span></button>`).join('')}<form class="new"><input type="text" aria-label="Name of the new account" placeholder="Add another: write a name" maxlength="20" spellcheck="false"></form>`; pairEl.append(m); const at = $(`[data-acc=${agent}]`); m.style.left = `${Math.min(at.offsetLeft, pairEl.clientWidth - m.offsetWidth - 10)}px`; m.style.top = `${at.offsetTop + at.offsetHeight + 8}px`;
   const set = async (f) => { try { S.acc = await f(); names1(); noMenu(); const n = S.acc[agent]; line('ok', `${NAMES[agent]} now uses ${esc(n.list.find((x) => x.id === n.on)?.name ?? 'the new account')}.`); return true; } catch (e) { toast(esc(clean(e))); return false; } };
   $$('[data-id]', m).forEach((b) => { b.onclick = () => { if (b.dataset.id === on) noMenu(); else set(() => api.accPick(agent, b.dataset.id)); }; });
-  $('form', m).onsubmit = async (e) => { e.preventDefault(); const n = $('input', m).value.trim(); if (n && await set(() => api.accAdd(agent, n))) { $$('.hi', talk).forEach((x) => x.remove()); line('ok', `Sign in to ${esc(n)} in the window that just opened. You only do it once.`); openTerm(agent); } };
+  const use = async (id) => { if ((S.brain[agent] ?? '') === id) { noMenu(); return; } try { S.brain = await api.modelPick(agent, id || null); names1(); noMenu(); fx('click'); if (talk.childElementCount && !$('.hi', talk)) line('ok', `${NAMES[agent]} now uses ${id ? esc(id) : 'its own default model'}.`); else toast(`${NAMES[agent]} now uses ${id ? esc(id) : 'its own default model'}.`); } catch (e) { toast(esc(clean(e))); } };
+  const box = $('.brains', m); const wire = () => $$('[data-m]', box).forEach((b) => { b.onclick = () => use(b.dataset.m); }); wire(); $('.own', m).onsubmit = (e) => { e.preventDefault(); const n = $('.own input', m).value.trim(); if (n) use(n); };
+  api.modelList(agent).then((all) => { if (!m.isConnected) return; const now = S.brain[agent]; const more = now && !all.some((x) => x.id === now) ? [{ id: now, name: now, about: '' }, ...all] : all; box.insertAdjacentHTML('beforeend', more.map((x) => `<button data-m="${esc(x.id)}" aria-pressed="${x.id === now}"><b>${esc(x.name)}</b><span>${esc(x.about)}</span></button>`).join('')); wire(); $('[aria-pressed=true]', box)?.scrollIntoView({ block: 'nearest' }); }).catch(() => {});
+  $('.new', m).onsubmit = async (e) => { e.preventDefault(); const n = $('.new input', m).value.trim(); if (n && await set(() => api.accAdd(agent, n))) { $$('.hi', talk).forEach((x) => x.remove()); line('ok', `Sign in to ${esc(n)} in the window that just opened. You only do it once.`); openTerm(agent); } };
 }
 $$('[data-acc]').forEach((b) => { b.onclick = () => menu(b.dataset.acc); }); addEventListener('pointerdown', (e) => { if (!e.target.closest('.accs,[data-acc]')) noMenu(); }); addEventListener('keydown', (e) => { if (e.key === 'Escape') noMenu(); });
 async function fetchAgent(g, row, b) { // one click: install the program, then open it once so it can ask for the login
@@ -587,7 +590,7 @@ document.fonts.ready.then(() => { const h = $('#intro h1'); if (h) decode(h, NAM
 document.fonts.ready.then(() => { blobs(); ropes.follow(600); });
 (async () => {
   if (api.web) $('#pick').hidden = true;
-  const i = await api.info(); S.agents = i.agents; S.platform = i.platform; document.body.classList.toggle('mac', i.platform === 'darwin'); hello(); api.accList().then((x) => { S.acc = x; names1(); }).catch(() => {});
+  const i = await api.info(); S.agents = i.agents; S.platform = i.platform; document.body.classList.toggle('mac', i.platform === 'darwin'); hello(); Promise.all([api.accList(), api.modelOn()]).then(([x, b]) => { S.acc = x; S.brain = b; names1(); }).catch(() => {});
   for (const a of ['claude', 'codex']) { mod(a).title = i.agents[a].version ?? ''; if (!i.agents[a].found) $('.now', mod(a)).textContent = 'Not installed on this computer.'; }
   if (i.project) setProject(i.project); locks(); blobs(); learnTools();
 })();

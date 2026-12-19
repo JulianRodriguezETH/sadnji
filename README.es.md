@@ -17,6 +17,7 @@ Arrastra o pega una imagen o un archivo y lo ves ahí mismo, en miniatura; haz c
 - **Una sola copia de trabajo.** Se turnan sobre la misma copia de tu proyecto, así que no se pisan. Tu carpeta no cambia mientras trabajan.
 - **No se pierde nada.** Cada turno es un commit en una rama `sadnji/together-…`. **Save to my folder** la une a tu rama actual.
 - **Cualquier cuenta.** Pulsa **Claude** o **Codex** para elegir con qué usuario trabaja. La app encuentra las de este equipo (`~/.claude`, `~/.claude-trabajo`, `~/.codex-b`…), y puedes añadir otra e iniciar sesión. Lee el nombre de la cuenta, nunca las claves.
+- **Cualquier modelo.** El mismo menú elige el modelo: Fable, Opus, Sonnet o Haiku para Claude, siempre el más nuevo de cada uno, y para Codex la lista que él da para tu cuenta. También puedes escribir otro nombre. Vale para la terminal, la mezcladora y la cola, y la app lo recuerda.
 - **Nada se envía dos veces.** Cada uno recibe solo lo que no ha visto. Un mensaje a los dos gasta tokens en las dos cuentas.
 
 ## La mezcladora

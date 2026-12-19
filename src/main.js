@@ -11,6 +11,7 @@ import { Run } from './core/runner.js';
 import { begin, inspect, git } from './core/git.js';
 import { usage } from './core/usage.js';
 import { command } from './core/adapters.js';
+import { models, named } from './core/models.js';
 import { installed, scan, ownTarget } from './core/scan.js';
 import { SHELF, commandFor, brief } from './core/tools.js';
 import { GitHub, REPO, intro } from './core/github.js';
@@ -37,7 +38,8 @@ const trees = path.join(app.getPath('userData'), 'worktrees');
 const drops = path.join(app.getPath('userData'), 'drops');
 const settings = path.join(app.getPath('userData'), 'settings.json');
 let w; let project = null; let run = null; let env = { ...process.env };
-const terms = new Map(); const pick = { claude: null, codex: null }; // the chosen account of each, or null for whatever the shell uses
+const terms = new Map(); const brain = { claude: null, codex: null }; // the chosen model of each, or null for its own default
+const pick = { claude: null, codex: null }; // the chosen account of each, or null for whatever the shell uses
 const remember = async (more) => { const old = await readFile(settings, 'utf8').then(JSON.parse).catch(() => ({})); await mkdir(path.dirname(settings), { recursive: true }); await writeFile(settings, JSON.stringify({ ...old, ...more })); };
 const mineEnv = () => Object.keys(KEY).reduce((e, a) => (pick[a] ? as(e, a, pick[a].dir) : e), env);
 
@@ -84,6 +86,10 @@ async function people() { const o = {}; for (const a of Object.keys(KEY)) { cons
 handle('acc:list', people);
 handle('acc:pick', async (agent, id) => { const a = (await accounts(agentOf(agent), env)).find((x) => x.id === id); if (!a) throw new Error('That account is gone.'); await choose(agent, a); return people(); });
 handle('acc:add', async (agent, name) => { const dir = await create(agentOf(agent), str(name, 40)); await choose(agent, { id: path.basename(dir), dir }); return people(); });
+// Models: which one each of them uses, in the shared terminal, the mixer, the queue and a terminal of its own.
+handle('model:on', () => ({ ...brain }));
+handle('model:list', (agent) => models(agentOf(agent), mineEnv()));
+handle('model:pick', async (agent, id) => { brain[agentOf(agent)] = named(id); await remember({ models: brain }); if (duo) duo.models = { ...brain }; return { ...brain }; });
 handle('pick', async () => {
   const r = await dialog.showOpenDialog(w, { properties: ['openDirectory'], title: 'Open a git repository' });
   if (r.canceled) return null; const dir = r.filePaths[0]; const i = await inspect(dir); bare = i.fresh ? dir : null; return bare ? { fresh: path.basename(dir) } : openProject(dir);
@@ -94,7 +100,7 @@ handle('run', async (o) => {
   if (!project) throw new Error('Open a folder first.');
   if (run?.going) throw new Error('A run is already going.');
   await drop();
-  const r = new Run({ project: project.root, prompt: str(o.prompt, 100_000), cables: o.cables, rounds: Math.max(1, Math.min(5, Number(o.rounds) || 3)), testCmd: str(o.testCmd ?? '', 2000), treeRoot: trees, env: mineEnv(), rules: await law() });
+  const r = new Run({ project: project.root, prompt: str(o.prompt, 100_000), cables: o.cables, rounds: Math.max(1, Math.min(5, Number(o.rounds) || 3)), testCmd: str(o.testCmd ?? '', 2000), treeRoot: trees, env: mineEnv(), rules: await law(), models: { ...brain } });
   run = r; r.going = true;
   r.on('event', (e) => send('run', e));
   r.ended = r.start().finally(() => { r.going = false; });
@@ -127,7 +133,7 @@ handle('mix:save', async (p) => {
   return merge(root, b, learned);
 });
 // The queue: tasks that get done while nobody is looking. The computer stays awake until it is over.
-const queue = new Queue({ file: path.join(app.getPath('userData'), 'queue.json'), treeRoot: trees, env: mineEnv, rules: (root) => law(undefined, root) }); let awake = null;
+const queue = new Queue({ file: path.join(app.getPath('userData'), 'queue.json'), treeRoot: trees, env: mineEnv, rules: (root) => law(undefined, root), models: () => ({ ...brain }) }); let awake = null;
 const line = () => ({ going: !!queue.going, elsewhere: !!queue.going && queue.root !== project?.root, why: queue.why ?? null, items: project ? queue.list(project.root).map(({ learned, root, ...x }) => x) : [] });
 queue.on('change', () => send('queue', line()));
 queue.on('end', (stopped) => {
@@ -155,7 +161,7 @@ handle('sec:tools', async () => { have = await installed(env); return { have: { 
 let getting = null; let duo = null; const cli = {};
 async function both() {
   if (!project) throw new Error('Open a folder first.'); if (duo) return duo; const a = await agents(); for (const k of ['claude', 'codex']) cli[k] = a[k].found;
-  duo = new Duo({ project: project.root, treeRoot: trees, env: mineEnv(), here: { ...cli } }); duo.on('event', (e) => send('duo', e)); return duo;
+  duo = new Duo({ project: project.root, treeRoot: trees, env: mineEnv(), here: { ...cli }, models: { ...brain } }); duo.on('event', (e) => send('duo', e)); return duo;
 }
 handle('duo:send', async (text, ids = []) => { if (!Array.isArray(ids) || ids.length > 10) throw new Error('Ten files at a time.'); const files = ids.map((i) => { const f = held.get(i); if (!f) throw new Error('One of the files is gone. Drop it again.'); return f; }); await (await both()).send(str(text, 100_000), files); return true; });
 // Pictures and files dropped on a terminal. The page gets a number for each one, never a path to use.
@@ -199,7 +205,7 @@ handle('usage', (days) => usage({ days: Number(days) || 30, env }));
 handle('term:open', async ({ kind, cols, rows, resume, target, mine: own, tool }) => {
   if (!['claude', 'codex', 'shell', 'shannon', 'shannon-setup', 'tool'].includes(kind)) throw new Error('Bad input');
   let cwd = project?.root; let its = mineEnv();
-  let line = kind === 'shell' ? '' : kind;
+  let line = kind === 'shell' ? '' : brain[kind] ? `${kind} --model '${named(brain[kind])}'` : kind;
   if (resume) { // the page only sends an id; where it lives comes from the CLI's own log
     const s = (await usage({ days: 30, env })).sessions.find((x) => x.id === resume && x.agent === kind);
     if (!s) throw new Error('That session is gone.');
@@ -252,6 +258,7 @@ else {
     await rm(drops, { recursive: true, force: true }).catch(() => {}); await findPath();
     const saved = await readFile(settings, 'utf8').then(JSON.parse).catch(() => null);
     for (const a of Object.keys(KEY)) { const id = saved?.accounts?.[a]?.id; const x = id && (await accounts(a, env)).find((y) => y.id === id); if (x) pick[a] = { id: x.id, dir: x.dir }; }
+    for (const a of Object.keys(brain)) try { brain[a] = named(saved?.models?.[a]); } catch { /* its own default */ }
     if (saved?.project) {
       const r = await inspect(saved.project).catch(() => null);
       if (r?.ok) { project = { root: r.root, branch: r.branch, dirty: r.dirty, test: await testCommand(r.root) }; await rm(trees, { recursive: true, force: true }); await git(r.root, 'worktree', 'prune').catch(() => {}); }

@@ -17,9 +17,9 @@ const win = process.platform === 'win32';
 
 /** One run of a patch. Emits 'event' with plain objects the interface can draw. */
 export class Run extends EventEmitter {
-  constructor({ project, prompt, cables, rounds, testCmd, treeRoot, env = process.env, rules = [] }) {
+  constructor({ project, prompt, cables, rounds, testCmd, treeRoot, env = process.env, rules = [], models = {} }) {
     super();
-    Object.assign(this, { project, prompt, testCmd, treeRoot, env, rules });
+    Object.assign(this, { project, prompt, testCmd, treeRoot, env, rules, models });
     this.id = randomBytes(4).toString('hex');
     this.plan = plan(cables, { rounds });
     this.kids = new Set();
@@ -158,7 +158,7 @@ export class Run extends EventEmitter {
     if (this.stopped) throw new Error('Stopped');
     const key = `${agent}:${lane}`;
     const before = this.sessions[key];
-    const { bin, args } = command(agent, { role, session: fresh ? undefined : this.sessions[key], allow: this.allow, dirs: this.dirs, images });
+    const { bin, args } = command(agent, { role, session: fresh ? undefined : this.sessions[key], allow: this.allow, dirs: this.dirs, images, model: this.models?.[agent] });
     this.say({ type: 'begin', agent, lane, verb });
     let last = '';
     let end = null;

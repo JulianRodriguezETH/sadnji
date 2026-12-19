@@ -17,6 +17,7 @@ Drop or paste a picture or a file and you see it right there; click to see it bi
 - **One working copy.** They take turns on the same copy of your project, so they never step on each other. Your folder does not change while they work.
 - **Nothing is lost.** Every turn is a commit on a branch called `sadnji/together-…`. **Save to my folder** merges it into your current branch.
 - **Any account.** Click **Claude** or **Codex** to choose which login it uses. The app finds the ones on this computer (`~/.claude`, `~/.claude-work`, `~/.codex-b`…), and you can add another and sign in. It reads the account name, never the keys.
+- **Any model.** The same menu chooses the model: Fable, Opus, Sonnet or Haiku for Claude, always the newest of each, and for Codex the list it gives for your account. You can also write another name. The choice is used in the terminal, the mixer and the queue, and is remembered.
 - **Nothing is sent twice.** Each one gets only what it has not seen yet. A message to both costs tokens on both accounts.
 
 ## The mixer

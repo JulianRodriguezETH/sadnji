@@ -28,3 +28,9 @@ test('an unclear verdict is not an approval', () => {
   assert.equal(verdict('looks approved to me'), 'CHANGES');
   assert.equal(verdict('VERDICT: APPROVED\nwait\nVERDICT: CHANGES'), 'CHANGES');
 });
+
+test('the chosen model goes to each CLI, and nothing else can slip in with it', async () => {
+  const { models, named, read } = await import('../src/core/models.js'); const c = command('claude', { role: 'write', model: 'opus[1m]', session: 'abcdef12-real' }).args; assert.equal(c[c.indexOf('--model') + 1], 'opus[1m]'); const x = command('codex', { role: 'read', model: 'gpt-6.2-sol', session: 'abcdef12-real' }).args; assert.ok(x.indexOf('--model') < x.indexOf('resume')); assert.ok(!command('codex', { role: 'read' }).args.includes('--model'));
+  for (const bad of ['--yolo', 'a b', "x'; rm -rf /", '$(id)', 'x'.repeat(90), 4]) { assert.throws(() => named(bad), /not the name/); assert.throws(() => command('claude', { model: bad }), /not the name/); } assert.equal(named(''), null);
+  assert.deepEqual((await models('claude')).map((m) => m.id), ['fable', 'opus', 'sonnet', 'haiku']); assert.deepEqual(read('WARNING: x\n{"models":[{"slug":"b","visibility":"list","priority":2,"description":"d"},{"slug":"hid","visibility":"hide"},{"slug":"a","display_name":"A","priority":1},{"slug":"--x"}]}'), [{ id: 'a', name: 'A', about: '' }, { id: 'b', name: 'b', about: 'd' }]); assert.equal(read('nope'), null);
+});

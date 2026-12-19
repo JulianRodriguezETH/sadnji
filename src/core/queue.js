@@ -22,7 +22,7 @@ async function gone(root, base, branch) {
 }
 
 export class Queue extends EventEmitter {
-  constructor({ file, treeRoot, env = () => process.env, rules = async () => [], patience }) { super(); Object.assign(this, { file, treeRoot, env, rules, patience, items: [], going: null, run: null }); }
+  constructor({ file, treeRoot, env = () => process.env, rules = async () => [], models = () => ({}), patience }) { super(); Object.assign(this, { file, treeRoot, env, rules, models, patience, items: [], going: null, run: null }); }
 
   async load() {
     const all = await readFile(this.file, 'utf8').then(JSON.parse).catch(() => []); this.items = Array.isArray(all) ? all.filter((x) => x?.id && x.root && typeof x.text === 'string') : [];
@@ -60,7 +60,7 @@ export class Queue extends EventEmitter {
   async stop() { this.halt = true; this.run?.hold(); this.run?.stop(); await this.going; }
 
   async work(x, cmd) {
-    const run = new Run({ project: x.root, prompt: x.text, cables: BOTH, rounds: 1, testCmd: '', treeRoot: this.treeRoot, env: this.env(), rules: await this.rules(x.root) }); this.run = run; run.waits = true; Object.assign(run.patience, this.patience);
+    const run = new Run({ project: x.root, prompt: x.text, cables: BOTH, rounds: 1, testCmd: '', treeRoot: this.treeRoot, env: this.env(), rules: await this.rules(x.root), models: this.models() }); this.run = run; run.waits = true; Object.assign(run.patience, this.patience);
     const said = []; let bad = null; let slept = 0; let asleep = 0; let doing = x.now; const beds = {}; const step = (s) => { doing = s; show(); };
     const show = () => { const [who] = Object.entries(beds).sort((a, b) => a[1] - b[1]); x.until = who?.[1] ?? null; x.now = who ? `${NAMES[who[0]]} is out of usage` : doing; this.emit('change'); };
     run.on('event', (e) => {

@@ -2,13 +2,16 @@
 // The prompt always goes through stdin, never through argv, so nothing the
 // user types can be read as a flag or by a shell.
 
+import { named } from './models.js';
+
 const SESSION = /^[A-Za-z0-9][A-Za-z0-9-]{7,63}$/;
 
 /** role: 'write' may edit files in its worktree, 'read' may only look. */
-export function command(agent, { role, session, allow, dirs = [], images = [] } = {}) {
+export function command(agent, { role, session, allow, dirs = [], images = [], model } = {}) {
   if (session && !SESSION.test(session)) throw new Error('Bad session id');
+  const which = named(model) ? ['--model', model] : [];
   if (agent === 'claude') {
-    const args = ['-p', '--output-format', 'stream-json', '--verbose'];
+    const args = ['-p', '--output-format', 'stream-json', '--verbose', ...which];
     if (role === 'read') args.push('--tools', 'Read,Grep,Glob', '--strict-mcp-config'); // no MCP servers: fewer tokens, nothing to act with
     else args.push('--permission-mode', 'acceptEdits');
     if (role !== 'read' && allow?.length) args.push('--allowedTools', ...allow.map((b) => { if (!/^[a-z][a-z-]{1,30}$/.test(b)) throw new Error('Bad tool'); return `Bash(${b}:*)`; }));
@@ -17,7 +20,7 @@ export function command(agent, { role, session, allow, dirs = [], images = [] } 
     return { bin: 'claude', args };
   }
   if (agent === 'codex') {
-    const args = ['exec', '--json', '--sandbox', role === 'read' ? 'read-only' : 'workspace-write'];
+    const args = ['exec', '--json', '--sandbox', role === 'read' ? 'read-only' : 'workspace-write', ...which];
     if (session) args.push('resume', session);
     for (const i of images) { if (!i.includes(',')) args.push(`--image=${i}`); } // it splits on commas. The path is in the message too
     args.push('-');
