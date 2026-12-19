@@ -140,7 +140,11 @@ export class Mixer {
     const weigh = (p) => code.reduce((n, s) => n + (s.by === 'both' ? s.size / 2 : p[s.file] === s.by ? s.size : 0), 0);
     const full = all.length <= 512 ? all.filter((p) => Object.keys(p).length === code.length) : []; full.sort((a, b) => weigh(a) - weigh(b));
     const seen = new Set(); const uniq = [...list, ...full].filter((p) => { const k = JSON.stringify(code.map((s) => p[s.file])); return !seen.has(k) && seen.add(k); });
-    return { tries: uniq.slice(0, LIMIT), total: uniq.length, weigh };
+    // Leaving both out passes any old test, so it is never an answer. And when neither wrote tests, nothing
+    // can tell what a part of the work is missing: then the whole versions come first, whatever their size.
+    const some = uniq.filter((p) => weigh(p) > 0); const tries = some.length ? some : uniq; const whole = this.suites()[0] === 'project' ? [0, 1].map((x) => JSON.stringify(defaults(this.view(), x))) : [];
+    const rank = (p) => { const i = whole.indexOf(JSON.stringify(p)); return i < 0 ? weigh(p) : i - 2; };
+    return { tries: tries.slice(0, LIMIT), total: tries.length, weigh: rank };
   }
 
   /** Tries the mixes and returns the smallest one that passes every test. */

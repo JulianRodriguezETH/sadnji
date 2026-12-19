@@ -127,3 +127,6 @@ export const restore = (list) => `You changed or removed tests that had to stay.
 ${list.map((p) => `- ${p.name}${p.code ? `\n${p.code}` : ''}`).join('\n')}
 
 Do not commit. Finish with one sentence.`;
+
+/** The usage limit cut it off. The files it had written are still there. */
+export const back = (prompt) => `You started this before and were cut off by a usage limit. Part of it may already be done in the current directory. Look at what is there, then finish it.\n\n${prompt}`;

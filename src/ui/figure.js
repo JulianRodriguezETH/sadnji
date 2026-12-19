@@ -60,7 +60,13 @@ function letters(w, h) { // the font texture: 8 rows of brightness, 1 of edges
 export class Figure {
   constructor(canvas) {
     Object.assign(this, { canvas, cell: [5, 8], at: null, to: null, vel: [0, 0, 0], veil: 1, hide: true, ground: 0 }); this.wind = 0.35; this.gust = 0; this.glow = [0, 0, 0]; this.want = [0, 0, 0]; this.flash = 0; this.ph = 0; this.fade = 0; this.t = 0; this.calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
-    const gl = canvas.getContext('webgl2', { alpha: true, premultipliedAlpha: true, antialias: false }); if (!gl) return; this.gl = gl;
+    // The graphics card can drop everything it holds. Nothing broken is shown meanwhile, and it is made again when it is back.
+    canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); this.loaded = false; if (this.raf) cancelAnimationFrame(this.raf); this.raf = 0; canvas.style.visibility = 'hidden'; }); canvas.addEventListener('webglcontextrestored', () => { this.frame = null; this.setup(); });
+    this.setup(); addEventListener('resize', () => this.size()); this.size();
+  }
+
+  setup() {
+    const { canvas } = this; const gl = canvas.getContext('webgl2', { alpha: true, premultipliedAlpha: true, antialias: false }); if (!gl) return; this.gl = gl;
     const sh = (k, s) => { const x = gl.createShader(k); gl.shaderSource(x, s); gl.compileShader(x); if (!gl.getShaderParameter(x, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(x)); return x; };
     const p = gl.createProgram(); gl.attachShader(p, sh(gl.VERTEX_SHADER, VS)); gl.attachShader(p, sh(gl.FRAGMENT_SHADER, FS)); gl.linkProgram(p); gl.useProgram(p); this.u = new Proxy({}, { get: (c, k) => (c[k] ??= gl.getUniformLocation(p, k)) });
     gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW); gl.enableVertexAttribArray(0); gl.bindAttribLocation(p, 0, 'p'); gl.vertexAttribPointer(gl.getAttribLocation(p, 'p'), 2, gl.FLOAT, false, 0, 0);
@@ -68,7 +74,6 @@ export class Figure {
       atlas ??= letters(5, 8); const tex = (unit, src, filter) => { gl.activeTexture(gl.TEXTURE0 + unit); gl.bindTexture(gl.TEXTURE_2D, gl.createTexture()); gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL, gl.NONE); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, src); if (unit) gl.generateMipmap(gl.TEXTURE_2D); for (const k of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D, k, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, unit ? gl.LINEAR_MIPMAP_LINEAR : filter); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, filter); };
       tex(0, img, gl.NEAREST); tex(1, atlas, gl.LINEAR); gl.uniform1i(this.u.map, 0); gl.uniform1i(this.u.font, 1); this.loaded = true; if (this.on) this.start();
     }).catch(() => {});
-    addEventListener('resize', () => this.size()); this.size();
   }
 
   size() { this.d = Math.min(devicePixelRatio || 1, 2); this.w = innerWidth; this.h = innerHeight; this.frame = null; if (this.calm && this.loaded) this.draw(); }
@@ -77,7 +82,7 @@ export class Figure {
   fit(r) {
     const f = this.frame; const same = f && r[0] >= f[0] && r[1] >= f[1] && r[2] <= f[2] && r[3] <= f[3] && (r[2] - r[0]) * (r[3] - r[1]) > (f[2] - f[0]) * (f[3] - f[1]) * 0.55; if (same) return;
     const g = this.to && this.at.some((a, i) => Math.abs(a - this.to[i]) > 2) ? 90 : 4; const n = [Math.max(0, Math.floor(r[0] - g)), Math.max(0, Math.floor(r[1] - g)), Math.min(this.w, Math.ceil(r[2] + g)), Math.min(this.h, Math.ceil(r[3] + g))]; if (n[2] - n[0] < 2 || n[3] - n[1] < 2) return; this.frame = n;
-    const c = this.canvas; c.width = (n[2] - n[0]) * this.d; c.height = (n[3] - n[1]) * this.d; c.style.cssText = `width:${n[2] - n[0]}px;height:${n[3] - n[1]}px;transform:translate(${n[0]}px,${n[1]}px)`; this.gl.viewport(0, 0, c.width, c.height);
+    const c = this.canvas; c.width = (n[2] - n[0]) * this.d; c.height = (n[3] - n[1]) * this.d; c.style.cssText = `visibility:visible;width:${n[2] - n[0]}px;height:${n[3] - n[1]}px;transform:translate(${n[0]}px,${n[1]}px)`; this.gl.viewport(0, 0, c.width, c.height);
   }
 
   /** Walk to a place: centre x, floor y, height, all in pixels. */

@@ -1,6 +1,6 @@
 {
   "name": "sadnji",
-  "version": "0.18.0",
+  "version": "0.19.0",
   "description": "A mixing desk for Claude Code and Codex. Blend both versions of a change with a crossfader, each one tested against the other's tests.",
   "main": "src/main.js",
   "scripts": {
@@ -26,6 +26,7 @@
   "license": "MIT",
   "devDependencies": {
     "@fontsource-variable/jetbrains-mono": "^5.3.1",
+    "@fontsource/michroma": "^5.3.1",
     "@fontsource/tomorrow": "^5.3.1",
     "@fontsource/turret-road": "^5.3.1",
     "@fontsource/vt323": "^5.3.1",

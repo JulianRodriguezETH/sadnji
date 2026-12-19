@@ -10,6 +10,7 @@ import * as P from './prompts.js';
 import * as G from './git.js';
 import { slim, slimLog, tokens } from './lean.js';
 import { Mixer, borrow, isTest } from './mixer.js';
+import { resumes } from './limits.js';
 import { decide, lessons, points, touched, votes, without } from './court.js';
 
 const win = process.platform === 'win32';
@@ -26,10 +27,12 @@ export class Run extends EventEmitter {
     this.sessions = {};
     this.failed = new Set();
     this.saved = 0; // characters that were never sent
+    this.used = 0; // tokens, without the cached ones
     this.stopped = false;
+    this.naps = new Set();
   }
 
-  say(e) { if (this.quiet && e.type !== 'court') return; this.emit('event', { run: this.id, at: Date.now(), ...e }); }
+  say(e) { if (this.quiet && !['court', 'limit'].includes(e.type)) return; this.emit('event', { run: this.id, at: Date.now(), ...e }); }
 
   async start() {
     const p = this.plan;
@@ -148,10 +151,10 @@ export class Run extends EventEmitter {
   }
 
   // ---- processes ----
-  /** How long an agent may stay silent, in ms: before its first sign of work, between messages, while a command runs, and after it has finished. */
-  patience = { first: 5 * 60_000, idle: 10 * 60_000, tool: 20 * 60_000, exit: 15_000 };
+  /** How long an agent may stay silent, in ms: before its first sign of work, between messages, while a command runs, and after it has finished. `margin` is how long after the limit is back to try again. */
+  patience = { first: 5 * 60_000, idle: 10 * 60_000, tool: 20 * 60_000, exit: 15_000, margin: 120_000 };
 
-  async ask(agent, lane, verb, role, prompt, { fresh, images, again } = {}) {
+  async ask(agent, lane, verb, role, prompt, { fresh, images, again, tries = 0 } = {}) {
     if (this.stopped) throw new Error('Stopped');
     const key = `${agent}:${lane}`;
     const before = this.sessions[key];
@@ -178,7 +181,7 @@ export class Run extends EventEmitter {
         if (e.session && !fresh) this.sessions[key] = e.session;
         if (e.kind === 'text') last = e.text;
         if (e.kind === 'text' || e.kind === 'tool') worked = true;
-        if (e.kind === 'end') end = { ...end, ...e };
+        if (e.kind === 'end') { end = { ...end, ...e }; this.used += (e.tokens?.input ?? 0) + (e.tokens?.output ?? 0); }
         else if (e.kind === 'warn') err = e.text;
         this.say({ type: 'agent', agent, lane, ...e });
         watch(end ? this.patience.exit : e.kind === 'tool' ? this.patience.tool : worked ? this.patience.idle : this.patience.first);
@@ -190,8 +193,20 @@ export class Run extends EventEmitter {
     if (this.stopped) throw new Error('Stopped');
     if (hung && !worked && !again && !this.held) { this.sessions[key] = before; return this.ask(agent, lane, verb, role, prompt, { fresh, images, again: true }); }
     if (hung) throw new Error(`${NAMES[agent]} said nothing for ${Math.max(1, Math.round(hung / 60_000))} min, so it was stopped.`);
-    if (!ok) throw new Error(`${NAMES[agent]} stopped early. ${end?.error || err.trim().split('\n').pop() || bad || ''}`.trim());
+    if (!ok) {
+      const why = end?.error || err.trim().split('\n').pop() || bad || ''; const until = this.waits && !this.held && tries < 20 && resumes(why, Date.now(), this.patience.margin);
+      if (until) { // out of usage: sleep until it is back, then carry on in the same folder
+        this.say({ type: 'limit', agent, until }); await this.nap(until); this.say({ type: 'limit', agent, until: null }); this.sessions[key] = before;
+        return this.ask(agent, lane, verb, role, worked && role === 'write' && !tries ? P.back(prompt) : prompt, { fresh, images, tries: tries + 1 });
+      }
+      throw new Error(`${NAMES[agent]} stopped early. ${why}`.trim());
+    }
     return { text: end.text || last };
+  }
+
+  /** Waits by the clock on the wall, so a computer that slept wakes up on time. */
+  async nap(until) {
+    while (Date.now() < until) { if (this.stopped || this.held) throw new Error('Stopped'); await new Promise((ok) => { const wake = () => { clearTimeout(t); this.naps.delete(wake); ok(); }; const t = setTimeout(wake, Math.max(1, Math.min(30_000, until - Date.now()))); this.naps.add(wake); }); }
   }
 
   shell(cmd, cwd) {
@@ -224,6 +239,7 @@ export class Run extends EventEmitter {
   hold() { this.held = true; this.mixer?.stop(); this.kill(); }
 
   kill(kids = this.kids) {
+    if (kids === this.kids) for (const wake of this.naps) wake();
     for (const c of kids) {
       if (!c.pid) continue;
       if (win) spawn('taskkill', ['/pid', String(c.pid), '/T', '/F'], { windowsHide: true });

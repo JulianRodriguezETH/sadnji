@@ -12,6 +12,10 @@ if (process.env.FAKE_HANG) await new Promise((r) => setTimeout(r, 60000));
 if (process.env.FAKE_STALL === `${me}:always` || (process.env.FAKE_STALL === `${me}:once` && !existsSync(`${process.env.FAKE_LOG}.stalled`))) { // the connection is lost right after it starts
   writeFileSync(`${process.env.FAKE_LOG}.stalled`, ''); console.log(me === 'claude' ? '{"type":"system","subtype":"init","session_id":"lost","model":"m"}' : '{"type":"thread.started","thread_id":"lost"}'); await new Promise((r) => setTimeout(r, 60000));
 }
+if (process.env.FAKE_LIMIT === `${me}:once` && !existsSync(`${process.env.FAKE_LOG}.out`)) { // it runs out of usage after writing half of it
+  writeFileSync(`${process.env.FAKE_LOG}.out`, ''); writeFileSync('half.txt', 'half\n'); const text = `Claude usage limit reached|${Math.floor(Date.now() / 1000) + 2}`;
+  if (me === 'claude') console.log(JSON.stringify({ type: 'assistant', message: { content: [{ type: 'text', text: 'On it' }] } })); console.log(JSON.stringify(me === 'claude' ? { type: 'result', subtype: 'success', is_error: true, result: text, session_id: 's' } : { type: 'turn.failed', error: { message: text } })); process.exit(1);
+}
 if (process.env.FAKE_LINGER) spawn('sleep', ['60'], { detached: true, stdio: ['ignore', 'inherit', 'inherit'] }).unref(); // something it left running holds the pipe open
 if (process.env.FAKE_BROKEN === me) { console.error('not signed in'); process.exit(1); }
 const readOnly = args.includes('read-only') || args.includes('--tools');

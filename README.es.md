@@ -44,6 +44,19 @@ A veces ninguna mezcla puede pasar, porque uno prueba que `$15` es un precio vá
 
 Gasta dos llamadas cortas, más una por cada arreglo, y solo cuando ninguna mezcla pasa.
 
+## La cola
+
+Dejas una lista de tareas y te vas a dormir. Si la pegas en puntos, cada punto es una tarea. La app las toma una por una: los dos construyen, se busca la mejor mezcla, se resuelven las contradicciones y se corren tus pruebas. En tu carpeta no se mueve nada.
+
+Por la mañana cada tarea tiene su rama, con lo que pasó, cuánto tardó, los tokens que usó, las decisiones y el código. **Save to my folder** la une y **Discard** borra la rama.
+
+- **Si una cuenta se queda sin uso,** la app lee cuándo vuelve, espera, y el agente sigue con lo que ya había escrito. El otro no empieza de nuevo.
+- **Si una tarea falla,** dice por qué y sigue con la otra. Dos seguidas con el mismo problema, como una sesión cerrada, detienen la cola.
+- **Si una prueba que ya tenías desaparece del resultado,** la tarea queda marcada para revisar y dice cuál.
+- **Tú pones el límite:** hasta 3, 5, 10 o todas. Cada tarea cuesta más o menos el doble que con un solo agente.
+- Cada tarea parte de tu último commit, no de la tarea anterior. Si cierras la app, la que estaba en marcha vuelve a la espera.
+- El equipo no se duerme mientras la cola trabaja, pero si cierras la tapa de un portátil sí.
+
 ## El tablero
 
 ![La lista con un proyecto abierto al lado](docs/dashboard.jpg)

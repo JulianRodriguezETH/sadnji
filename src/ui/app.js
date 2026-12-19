@@ -16,6 +16,8 @@ const GLASS = `<svg width="0" height="0" style="position:absolute" aria-hidden="
 document.body.insertAdjacentHTML('beforeend', GLASS);
 const icon = (k) => `<svg class="rg" viewBox="0 0 24 24" aria-hidden="true"><path class="body" fill-rule="evenodd" d="${ICON[k]}"/><path filter="url(#gr)" fill-rule="evenodd" d="${ICON[k]}"/></svg>`;
 import { playDemo, webApi } from './demo.js';
+import { queueHtml, queueView } from './queue.js';
+import { sign } from './sign.js';
 
 const NAME = 'sadnji';
 const api = window.bridge ?? webApi();
@@ -43,10 +45,10 @@ const block = (b) => `<svg class="g3" viewBox="0 0 24 24" aria-hidden="true"><pa
 const EAR = block(LOUD); const DEAF = block(MUTED);
 
 $('#app').innerHTML = `
-<div class="bg"></div><div id="nerves" aria-hidden="true"></div><canvas id="fig" aria-hidden="true"></canvas>
+<div class="bg"></div><div id="nerves" aria-hidden="true"></div><div id="scene" hidden><div class="plane"><div></div><div class="low"><p>Use Claude Code or Codex<br>in any folder and it will<br>show up here.</p></div></div></div><canvas id="fig" aria-hidden="true"></canvas>
 <div id="intro"><h1 aria-label="${NAME}">${NAME}</h1><button id="enter" aria-label="Enter"><span class="halo"><canvas></canvas><b>E</b></span><b>nter</b></button></div>
 <div class="top"><div class="brand">${NAME}</div>
-  <nav class="seg px"><i class="blob"></i>${[['terms', 'Terminal'], ['rack', 'Mixer'], ['dash', 'Dashboard'], ['sec', 'Security'], ['usage', 'Usage']].map(([id, n]) => `<button data-view="${id}">${n}</button>`).join('')}</nav>
+  <nav class="seg px"><i class="blob"></i>${[['terms', 'Terminal'], ['rack', 'Mixer'], ['queue', 'Queue'], ['dash', 'Dashboard'], ['sec', 'Security'], ['usage', 'Usage']].map(([id, n]) => `<button data-view="${id}">${n}</button>`).join('')}</nav>
   <div class="right"><button id="pick" class="key soft">Open a folder</button><div class="sound px"><button id="mute" aria-label="Sound"></button><input id="vol" type="range" min="0" max="1" step="0.01" aria-label="Volume"></div></div></div>
 <main>
   <div class="view" id="v-dash" hidden><form class="lead" id="seek"><p class="say"></p><p class="key1" id="when"></p><input type="search" id="find" aria-label="Search GitHub" placeholder="Search GitHub" spellcheck="false"></form>
@@ -63,6 +65,7 @@ $('#app').innerHTML = `
   </div>
   <div class="view" id="v-terms" hidden><p class="band"><span></span><span></span></p><div class="field"><section class="term pair glass in-up"><header><button class="who1 claude" data-acc="claude" aria-haspopup="true" title="Change the Claude account"><b>Claude</b><small></small></button><button class="who1 codex" data-acc="codex" aria-haspopup="true" title="Change the Codex account"><b>Codex</b><small></small></button><span class="links"></span><em class="branch"></em><button class="key" id="merge" hidden>Save to my folder</button></header><div class="talk" aria-live="polite" tabindex="0"></div><div class="tray" hidden></div><form id="ask"><i>&gt;</i><textarea rows="1" aria-label="Message for Claude and Codex" placeholder="Write to both, or drop a picture here" spellcheck="false"></textarea><button class="key soft" id="go" hidden>Stop</button></form></section></div><div class="dock"><div><div class="seg px"><button data-term="claude">Claude alone</button><button data-term="codex">Codex alone</button><button data-term="shell">Shell</button></div><button class="key soft" id="tidy" hidden>Tidy</button></div></div></div>
   <div class="view" id="v-sec" hidden><p class="say" aria-live="polite"></p><div class="secs"><section class="glass finds in-up"><ul></ul></section></div><div class="dock"><form class="px pent in-up" hidden><b>Shannon</b><span>It attacks your running app for real. A full run takes over an hour and spends API credit.</span><input type="text" id="target" aria-label="Address of your app" placeholder="http://localhost:3000" spellcheck="false"><label><input type="checkbox" id="own"> This app is mine, and it is not production.</label><div><button class="key" id="attack">Start</button><button class="key soft" type="button" id="pentset">Set up</button><button class="key soft" type="button" id="pentx">Close</button></div></form><div class="row"><button class="key" id="scan">Scan the project</button><button class="key soft" id="pent">Pentest my app</button></div></div></div>
+  ${queueHtml}
   <div class="view" id="v-usage" hidden></div>
   <div class="view" id="v-mix" hidden><p class="say"></p><div class="deck"><div class="stems px in-up"></div><div class="code glass in-up"><pre tabindex="0"></pre><div class="pairs" hidden></div><label class="cmdline"><i>Tested with</i><input type="text" id="mixcmd" aria-label="Test command" placeholder="the command that runs your tests" spellcheck="false"></label></div></div>
     <div class="dock"><div class="fader in-up"><div class="end" data-s="claude"><i class="lamp"></i><b>Claude</b><small></small></div><div class="track" role="slider" tabindex="0" aria-label="Blend between Claude and Codex" aria-valuemin="0" aria-valuemax="100"><i class="cap"></i></div><div class="end" data-s="codex"><i class="lamp"></i><b>Codex</b><small></small></div></div>
@@ -80,7 +83,7 @@ function blobs() { // the light that slides under the chosen item
 }
 addEventListener('resize', () => { blobs(); if (S.view === 'terms') tidy(); });
 const bg = $('.bg');
-const CAM = { dash: 'scale(1.16) translate(0,4%)', mix: 'scale(1.3) translate(8%,-1%)', sec: 'scale(1.55) translate(0,-9%)', rack: 'scale(1.02)', terms: 'scale(1.5) translate(-13%,7%)', map: 'scale(1.3) translate(0,-5%)', usage: 'scale(1.42) translate(9%,-11%)' }; // where the camera goes for each view
+const CAM = { dash: 'scale(1.16) translate(0,4%)', mix: 'scale(1.3) translate(8%,-1%)', sec: 'scale(1.55) translate(0,-9%)', rack: 'scale(1.02)', terms: 'scale(1.5) translate(-13%,7%)', map: 'scale(1.3) translate(0,-5%)', usage: 'scale(1.42) translate(9%,-11%)', queue: 'scale(1.5) translate(13%,5%)' }; // where the camera goes for each view
 let drift = 0; addEventListener('pointermove', (e) => { // only on the first screen: elsewhere the picture stays still and the glass is free
   if (S.view || drift || calm.matches || e.pointerType === 'touch') return;
   drift = requestAnimationFrame(() => { drift = 0; bg.style.setProperty('--px', `${(0.5 - e.clientX / innerWidth) * 22}px`); bg.style.setProperty('--py', `${(0.5 - e.clientY / innerHeight) * 14}px`); });
@@ -109,7 +112,8 @@ function stand(id, jump) {
   if (id === 'intro') fig.go(w * (small ? 0.42 : 0.5), h * (small ? 0.70 : 0.80), Math.min(h * 0.74, w * (small ? 0.92 : 0.7)), { cell: small ? [4, 6] : [5, 8], ground: 1, jump });
   else if (id === 'rack' && !small && h > 700) fig.go(w * 0.135, h - 74, Math.min(h * 0.36, w * 0.25), { cell: [4, 6], jump });
   else if (id === 'mix' && !small && h > 700) fig.go(Math.max(150, w / 2 - 440), h - 206, Math.min(h * 0.34, 330), { cell: [4, 6], jump });
-  else if (id === 'terms') fig.go(w * 0.48, 66 + h * 0.24, h * 0.225, { cell: [4, 6], ground: 1, jump }); else fig.away();
+  else if (id === 'terms') fig.go(w * 0.48, 66 + h * 0.24, h * 0.225, { cell: [4, 6], ground: 1, jump }); else if (id === 'usage' && S.bare) fig.go(w * (small ? 0.56 : 0.655), h * (small ? 0.86 : 0.865), Math.min(h * (small ? 0.4 : 0.6), w * 0.9), { cell: small ? [4, 6] : [5, 8], ground: 1, jump }); else fig.away();
+  $('#scene').hidden = !(id === 'usage' && S.bare); $('.plane').style.setProperty('--k', Math.min((w / 1440) * 0.9, (h / 900) * 1.05).toFixed(3));
 }
 addEventListener('resize', () => stand(S.view ?? 'intro', true));
 const nerves = new Nerves($('#nerves'));
@@ -172,7 +176,7 @@ $('#rmtest').onclick = () => { if (S.run) return; fx('unplug'); S.showTest = fal
 
 const prompt = $('#prompt'); const cmd = $('#cmd');
 prompt.value = store.get('prompt', api.web ? 'Add rate limiting to the login endpoint' : ''); cmd.value = store.get('cmd', api.web ? 'npm test' : ''); const tests = $('#tests'); tests.value = cmd.value; tests.onblur = () => ways();
-const keepCmd = (v, from) => { for (const i of [cmd, tests, $('#mixcmd')]) if (i !== from) i.value = v; store.set(S.project ? `cmd:${S.project.root}` : 'cmd', v); };
+const keepCmd = (v, from) => { for (const i of [cmd, tests, $('#mixcmd'), $('#qcmd')]) if (i !== from) i.value = v; store.set(S.project ? `cmd:${S.project.root}` : 'cmd', v); };
 tests.oninput = () => { keepCmd(tests.value, tests); refresh(); }; tests.onkeydown = (e) => { if (e.key === 'Enter') $('#run').click(); }; $('#more').onclick = () => { fx('click'); ways(true); blobs(); glass($('.dock', $('#v-rack'))); };
 prompt.oninput = () => store.set('prompt', prompt.value); cmd.oninput = () => keepCmd(cmd.value, cmd);
 prompt.onkeydown = (e) => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); $('#run').click(); } };
@@ -333,7 +337,8 @@ async function audit(my) { // tests say it works, the scanners say whether it op
   let r; try { r = await api.mixAudit(S.pick); } catch { return; } if (!r || my !== asked || !r.ran.length) return; const n = r.added.length; const was = $('#v-mix .say').getAttribute('aria-label').replace(/ It adds.*| No new security.*/, '');
   if (!n) { speak(`${was} No new security findings.`, false, mixSay); return; } bg.classList.remove('sun'); speak(`${was} It adds ${n} security ${n === 1 ? 'finding' : 'findings'}.`, true, mixSay); S.finds = r.added; mixSay.title = r.added.map((f) => `${f.file}: ${f.title}`).join('\n'); toast(`${esc(r.added[0].title)} <code>${esc(r.added[0].file)}</code>`, 9000);
 }
-function mixing(e) { S.pick = e.pick; drawStems(); setFader(position(S.pick)); lamps(e.suites); speak(`Mix ${e.i} of ${e.of}`, false, mixSay); }
+function mixing(e) { if (!S.trying) return; S.pick = e.pick; // one that arrives after the answer must not change it
+  drawStems(); setFader(position(S.pick)); lamps(e.suites); speak(`Mix ${e.i} of ${e.of}`, false, mixSay); }
 // No mix passes, so the tests contradict each other. Both rule on them without names, one puts it together, and the tests run again.
 function courting(e) { const k = e.n === 1 ? 'one point' : `${e.n} points`; fig.want = e.step === 'judge' ? [1, 1, 0] : e.step === 'fix' ? [e.who === 'claude' ? 1 : 0.2, e.who === 'codex' ? 1 : 0.2, 0] : [0.4, 0.4, 0]; speak(e.step === 'judge' ? `They disagree on ${k}. Both are ruling, without names.` : e.step === 'fix' ? `Ruled. ${NAMES[e.who]} is putting it together.` : 'Testing the result.', false, mixSay); }
 async function settle(c, forced) {
@@ -352,7 +357,7 @@ async function seek() {
   seeking(true); face('mix');
   S.court = null;
   try {
-    const r = await api.mixBest(c); S.pick = r.pick; if (!r.pass && r.suites.claude !== undefined && r.suites.codex !== undefined && await settle(c)) return; S.seek = false; S.settle = 0; if (!r.passed) $('.cmdline').hidden = false; const n = `${r.passed} of ${r.tried} mixes ${r.passed === 1 ? 'passes' : 'pass'} every test.`; await blend({ text: r.pass ? `${n} ${r.passed === 1 ? 'This one.' : 'This is the smallest.'}` : 'No mix passes every test. This one comes closest.' });
+    S.trying = true; const r = await api.mixBest(c).finally(() => { S.trying = false; }); S.pick = r.pick; if (!r.pass && r.suites.claude !== undefined && r.suites.codex !== undefined && await settle(c)) return; S.seek = false; S.settle = 0; if (!r.passed) $('.cmdline').hidden = false; const n = `${r.passed} of ${r.tried} mixes ${r.passed === 1 ? 'passes' : 'pass'} every test.`; await blend({ text: r.pass ? `${n} ${r.suites.project !== undefined ? 'Neither of them wrote new ones.' : r.passed === 1 ? 'This one.' : 'This is the smallest.'}` : 'No mix passes every test. This one comes closest.' });
   } catch (e) { S.seek = false; toast(esc(clean(e))); blend(); } finally { seeking(false); }
 }
 function openMix() {
@@ -531,9 +536,8 @@ pent.onsubmit = (e) => { e.preventDefault(); if (!$('#own').checked) { toast('Co
 // ---------- map and usage ----------
 const nameOf = (cwd) => cwd.split(/[\\/]/).filter(Boolean).pop() || 'unknown';
 const ago = (t) => { const d = Math.floor((Date.now() - t) / 864e5); return d < 1 ? 'today' : d === 1 ? 'yesterday' : `${d} days ago`; };
-const none = '<div class="empty glass in-up"><h2>No sessions yet</h2><p>Use Claude Code or Codex in any folder and it will show up here.</p></div>';
 async function showUsage() {
-  const v = $('#v-usage'); const u = await api.usage(30); if (!u.sessions.length) { v.innerHTML = none; return; }
+  const v = $('#v-usage'); const u = await api.usage(30); S.bare = !u.sessions.length; stand('usage'); if (S.bare) { v.innerHTML = ''; if (!$('#scene canvas')) { sign($('.plane>div'), 'No sessions', calm.matches); sign($('.plane .low'), 'yet', calm.matches); } return; }
   const key = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; const days = Array.from({ length: 30 }, (_, i) => { const d = new Date(); d.setDate(d.getDate() - 29 + i); return d; }); const sum = { claude: {}, codex: {} };
   for (const s of u.sessions) for (const [d, n] of Object.entries(s.days)) sum[s.agent][d] = (sum[s.agent][d] ?? 0) + n; const last = [...u.sessions].sort((x, y) => y.last - x.last).slice(0, 30);
   const val = (a) => days.map((d) => sum[a][key(d)] ?? 0); const max = Math.max(1, ...val('claude'), ...val('codex')); const lab = (d) => d.toLocaleDateString('en', { month: 'short', day: 'numeric' });
@@ -559,18 +563,19 @@ function go(id) {
   const enter = async () => {
     $$('.out-down').forEach((e) => e.classList.remove('out-down')); $$('.view').forEach((v) => { v.hidden = v !== next; }); ropes.canvas.style.opacity = 1;
     if (id === 'rack') busy(); if (id === 'terms') band(); if (id === 'rack') { $$('.in-up', next).forEach((e) => replay(e, 'in-up')); ropes.size(); ropes.settle(); ropes.follow(1400); }
-    if (id === 'terms') { $$('.in-up', next).forEach((e) => replay(e, 'in-up')); hello(); tidy(); askBox.focus({ preventScroll: true }); terms.forEach((t) => { t.fit.fit(); replay(t.el, 'in-up'); }); } if (id === 'mix') { $$('.in-up', next).forEach((e) => replay(e, 'in-up')); openMix(); } if (id === 'dash') { $$('.in-up', next).forEach((e) => replay(e, 'in-up')); showDash(); } if (id === 'sec') { $$('.in-up', next).forEach((e) => replay(e, 'in-up')); showSec(); } if (id === 'usage') await showUsage(); glass(next); rehang(); blobs();
+    if (id === 'terms') { $$('.in-up', next).forEach((e) => replay(e, 'in-up')); hello(); tidy(); askBox.focus({ preventScroll: true }); terms.forEach((t) => { t.fit.fit(); replay(t.el, 'in-up'); }); } if (id === 'mix') { $$('.in-up', next).forEach((e) => replay(e, 'in-up')); openMix(); } if (id === 'dash') { $$('.in-up', next).forEach((e) => replay(e, 'in-up')); showDash(); } if (id === 'sec') { $$('.in-up', next).forEach((e) => replay(e, 'in-up')); showSec(); } if (id === 'queue') { $$('.in-up', next).forEach((e) => replay(e, 'in-up')); await later.show(); later.focus(); } if (id === 'usage') await showUsage(); glass(next); rehang(); blobs();
   };
   if (!old || calm.matches) { enter(); return; }
   $$('.glass,.px,.key,.say,.map svg', old).forEach((e) => e.classList.add('out-down')); ropes.canvas.style.opacity = 0; clearTimeout(S.hop); S.hop = setTimeout(enter, 170);
 }
 $$('[data-view]').forEach((b) => { b.onclick = () => { fx('click'); open1(b.dataset.view); }; });
-addEventListener('keydown', (e) => { if (S.view && (e.metaKey || e.ctrlKey) && e.key >= '1' && e.key <= '5') { e.preventDefault(); open1(['terms', 'rack', 'dash', 'sec', 'usage'][e.key - 1]); } if (e.key === 'Escape') shut(); });
+addEventListener('keydown', (e) => { if (S.view && (e.metaKey || e.ctrlKey) && e.key >= '1' && e.key <= '6') { e.preventDefault(); open1(['terms', 'rack', 'queue', 'dash', 'sec', 'usage'][e.key - 1]); } if (e.key === 'Escape') shut(); });
 stage.addEventListener('click', (e) => { const j = e.target.closest('.jack'); if (j?.dataset.dir === 'in' && ropes.armed) ropes.tap(j); });
 
-function setProject(p) { const moved = S.project?.root !== p.root; S.project = p; if (moved) { cmd.value = tests.value = store.get(`cmd:${p.root}`, null) ?? p.test ?? ''; talk.innerHTML = ''; S.duo.links = []; chips(); $('.branch').textContent = ''; $('#merge').hidden = true; hello(); again(); } $('#pick').textContent = nameOf(p.root); $('#pick').title = `${p.root}, on ${p.branch}`; refresh(); if (S.view === 'dash') speak(title(), false, dashSay); }
+function setProject(p) { const moved = S.project?.root !== p.root; S.project = p; if (moved) { cmd.value = tests.value = store.get(`cmd:${p.root}`, null) ?? p.test ?? ''; talk.innerHTML = ''; S.duo.links = []; chips(); $('.branch').textContent = ''; $('#merge').hidden = true; hello(); again(); } $('#pick').textContent = nameOf(p.root); $('#pick').title = `${p.root}, on ${p.branch}`; refresh(); if (S.view === 'dash') speak(title(), false, dashSay); if (S.view === 'queue') later.show(); }
 $('#pick').onclick = async () => { if (S.run) return; if (S.lanes && !demo()) { toast('Keep or discard the result first.'); look(); return; } try { const p = await api.pickProject(); if (p) { reset(); setProject(p); } } catch (e) { toast(esc(clean(e))); } };
 
+const later = queueView({ api, $, $$, esc, clean, toast, speak, fx, kilo, store, getCmd: () => cmd.value, setCmd: keepCmd, has: () => api.web || !!S.project, saved: () => fig.burst() });
 api.onRun(onRun); reset(); showTest(S.cables.some((x) => x.includes('test'))); ropes.set(S.cables); refresh();
 function enter() { if (S.view) return; $('#intro').classList.add('bye'); setTimeout(() => $('#intro').remove(), 700); fx('plug'); go('terms'); glass(); }
 stand('intro', true); document.body.dataset.view = 'intro'; document.body.style.setProperty('--cam', 'scale(1.5) translate(0,-7%)'); $('#enter').onclick = enter; $('#intro').onclick = enter; addEventListener('keydown', (e) => { if (!S.view && !e.metaKey && !e.ctrlKey && !e.altKey && e.key !== 'Tab') { e.preventDefault(); enter(); } });

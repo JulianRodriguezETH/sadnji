@@ -3,6 +3,7 @@
 import { plan } from '../core/plan.js';
 import { defaults, options } from '../core/fader.js';
 import { SHELF, commandFor } from '../core/tools.js';
+import { split } from '../core/split.js';
 
 const DIFF = {
   claude: `diff --git a/src/auth/login.js b/src/auth/login.js
@@ -150,6 +151,12 @@ export function demoUsage() {
 }
 
 // Stands in for the bridge in preload.cjs when there is no desktop app.
+const jobs = [
+  { id: 'j-a', title: 'Add rate limiting to the login endpoint', text: 'Add rate limiting to the login endpoint', state: 'done', note: 'The mix of both passes every test.', branch: 'sadnji/add-rate-limiting-5f1c', ms: 412_000, tokens: 168_000 },
+  { id: 'j-b', title: 'Read prices such as $15 and $1.50', text: 'Read prices such as $15 and $1.50', state: 'done', note: 'They disagreed on 2 points. Settled, and every test passes. It waited 94 min for more usage.', branch: 'sadnji/read-prices-9a20', ms: 5_890_000, tokens: 131_000, rulings: [{ name: 'refuses $15 without cents', keep: false, judge: 'codex', why: 'The task gives $15 as an example of a price.' }, { name: 'refuses words', keep: true, judge: 'codex', why: 'A word is not a price, and silence would hide the mistake.' }], diff: "diff --git a/price.js b/price.js\nnew file mode 100644\n--- /dev/null\n+++ b/price.js\n@@ -0,0 +1,5 @@\n+export function price(text) {\n+  const n = Number(text.replace('$', ''));\n+  if (Number.isNaN(n)) throw new Error('Not a price');\n+  return n;\n+}" },
+  { id: 'j-c', title: 'Export the orders as a CSV file', text: 'Export the orders as a CSV file', state: 'waiting' }, { id: 'j-d', title: 'Let people sign out of every device', text: 'Let people sign out of every device', state: 'waiting' },
+];
+let dark = false; const night = () => ({ going: dark, items: jobs.map(({ diff, ...x }) => ({ ...x })) });
 export function webApi() {
   const on = { run: () => {}, term: () => {} }; let n = 0;
   return {
@@ -166,6 +173,9 @@ export function webApi() {
     },
     hubList: async () => ({ at: null, info: {}, rising: [] }), hubSearch: async (q) => { const w = q.toLowerCase().split(/\s+/); return SHELF.filter((t) => w.some((x) => `${t.name} ${t.does} ${t.in} ${t.repo}`.toLowerCase().includes(x))).sort((a, b) => b.stars - a.stars); },
     termOpen: async ({ kind, tool }) => { const id = `t${++n}`; setTimeout(() => on.term({ id, data: `\x1b[1m${tool ?? kind}\x1b[0m\r\n\x1b[90mThis is the web preview. In the app, a real terminal opens here.\x1b[0m\r\n\r\n$ ${kind === 'tool' ? commandFor(tool) : ''}` }), 60); return id; },
+    onQueue: (f) => { on.queue = f; }, qList: async () => night(), qAdd: async (t) => { for (const x of split(t)) jobs.push({ id: `j${++n}`, text: x, title: x.split('\n')[0].slice(0, 90), state: 'waiting' }); return night(); },
+    qRemove: async (id) => { jobs.splice(jobs.findIndex((x) => x.id === id), 1); return night(); }, qAgain: async (id) => { const x = jobs.find((y) => y.id === id); Object.assign(x, { state: 'waiting', note: '', branch: null, rulings: null }); return night(); }, qDiff: async (id) => jobs.find((x) => x.id === id)?.diff ?? DIFF.claude, qSave: async () => { throw new Error('This is the web preview. In the app, it would be in your folder now.'); },
+    qStop: async () => { dark = false; for (const x of jobs) if (x.state === 'going') x.state = 'waiting'; return night(); }, qStart: async () => { dark = true; (async () => { for (const x of jobs.filter((y) => y.state === 'waiting')) { for (const s of ['Both are building it', 'Looking for the best mix']) { if (!dark) return; Object.assign(x, { state: 'going', now: s }); on.queue(night()); await wait(2600); } if (!dark) return; Object.assign(x, { state: 'done', now: '', note: 'The mix of both passes every test.', branch: `sadnji/preview-${x.id}`, ms: 5200, tokens: 48_000 }); on.queue(night()); } dark = false; on.queue(night()); })(); return night(); },
     termWrite: (id, d) => on.term({ id, data: d === '\r' ? '\r\n$ ' : d === '\x7f' ? '\b \b' : d }), termResize() {}, termClose() {},
   };
 }

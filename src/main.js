@@ -1,4 +1,4 @@
-import { app, BrowserWindow, dialog, ipcMain, nativeImage, session, shell } from 'electron';
+import { app, BrowserWindow, dialog, ipcMain, nativeImage, Notification, powerSaveBlocker, session, shell } from 'electron';
 import { execFile } from 'node:child_process';
 import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { cpSync, existsSync } from 'node:fs';
@@ -16,6 +16,7 @@ import { SHELF, commandFor, brief } from './core/tools.js';
 import { GitHub, REPO, intro } from './core/github.js';
 import { accounts, as, create, KEY } from './core/accounts.js';
 import { Duo } from './core/duo.js';
+import { Queue } from './core/queue.js';
 import { testCommand } from './core/tests.js';
 import { take } from './core/drop.js';
 import { pdf } from './core/pdf.js';
@@ -100,9 +101,9 @@ handle('stop', () => run?.stop());
 handle('keep', async (lane) => { const b = await run.keep(str(lane, 10)); run = null; return b; });
 
 // What was settled before in each project, so both start from it the next time.
-async function law(list) {
-  const f = path.join(app.getPath('userData'), 'rules.json'); const all = await readFile(f, 'utf8').then(JSON.parse).catch(() => ({})); if (!project) return []; if (!list) return Array.isArray(all[project.root]) ? all[project.root].filter((x) => typeof x === 'string') : [];
-  all[project.root] = list; await mkdir(path.dirname(f), { recursive: true }); await writeFile(f, JSON.stringify(all)); return list;
+async function law(list, root = project?.root) {
+  const f = path.join(app.getPath('userData'), 'rules.json'); const all = await readFile(f, 'utf8').then(JSON.parse).catch(() => ({})); if (!root) return []; if (!list) return Array.isArray(all[root]) ? all[root].filter((x) => typeof x === 'string') : [];
+  all[root] = list; await mkdir(path.dirname(f), { recursive: true }); await writeFile(f, JSON.stringify(all)); return list;
 }
 
 // The mixer. Picks come from the page, so only known files and sides get through.
@@ -115,11 +116,31 @@ handle('mix:stop', () => { mixer(); run.hold(); });
 handle('mix:settle', async (cmd, forced) => { const r = run; mixer(); if (r.settling) throw new Error('It is already settling.'); r.settling = true; const f = {}; for (const [k, v] of Object.entries(forced ?? {}).slice(0, 50)) f[str(k, 600)] = !!v; try { const x = await r.settle(str(cmd, 2000), f); return x && { ...x, known: (await law()).length }; } finally { r.settling = false; } });
 handle('mix:forget', () => law([]));
 handle('mix:clash', (cmd) => mixer().clash(str(cmd, 2000)));
-handle('mix:save', async (p) => { // into the user's folder, on the branch they are on
-  const m = mixer(); const root = run.repo.root; const learned = m.settled(picks(p)) ? run.lessons() : []; const b = await m.keep(picks(p), run.branch); run.mixer = null; await drop();
+async function merge(root, b, learned) { // into the user's folder, on the branch they are on
   try { await git(root, 'merge', '--no-edit', b); } catch (e) { await git(root, 'merge', '--abort').catch(() => {}); throw new Error(`Git could not combine it with your folder: ${e.message.split('\n')[0]} The work is safe on ${b}.`); }
-  if (learned.length) await law(learn(await law(), learned)); await git(root, 'branch', '-d', b).catch(() => {}); return (await inspect(root)).branch;
+  if (learned?.length) await law(learn(await law(undefined, root), learned), root); await git(root, 'branch', '-d', b).catch(() => {}); return (await inspect(root)).branch;
+}
+handle('mix:save', async (p) => {
+  const m = mixer(); const root = run.repo.root; const learned = m.settled(picks(p)) ? run.lessons() : []; const b = await m.keep(picks(p), run.branch); run.mixer = null; await drop();
+  return merge(root, b, learned);
 });
+// The queue: tasks that get done while nobody is looking. The computer stays awake until it is over.
+const queue = new Queue({ file: path.join(app.getPath('userData'), 'queue.json'), treeRoot: trees, env: mineEnv, rules: (root) => law(undefined, root) }); let awake = null;
+const line = () => ({ going: !!queue.going, elsewhere: !!queue.going && queue.root !== project?.root, why: queue.why ?? null, items: project ? queue.list(project.root).map(({ learned, root, ...x }) => x) : [] });
+queue.on('change', () => send('queue', line()));
+queue.on('end', (stopped) => {
+  if (awake !== null) { powerSaveBlocker.stop(awake); awake = null; } if (stopped || testing || w?.isFocused() || !Notification.isSupported()) return;
+  const n = (s) => queue.items.filter((x) => x.state === s).length; new Notification({ title: 'sadnji', body: `${n('done')} ready${n('check') + n('failed') ? `, ${n('check') + n('failed')} to look at` : ''}.` }).show();
+});
+const task = (id) => { const x = queue.get(str(id, 20)); if (x.root !== project?.root) throw new Error('That task belongs to another project.'); return x; };
+handle('q:list', line);
+handle('q:add', async (text) => { if (!project) throw new Error('Open a folder first.'); await queue.add(project.root, str(text, 100_000)); return line(); });
+handle('q:start', (cmd, max) => { if (!project) throw new Error('Open a folder first.'); queue.start(project.root, { cmd: str(cmd, 2000), max: Math.max(1, Math.min(50, Number(max) || 5)) }); awake ??= powerSaveBlocker.start('prevent-app-suspension'); return line(); });
+handle('q:stop', async () => { await queue.stop(); return line(); });
+handle('q:remove', async (id) => { task(id); await queue.remove(id); return line(); });
+handle('q:again', async (id) => { task(id); await queue.again(id); return line(); });
+handle('q:diff', (id) => { task(id); return queue.diff(id); });
+handle('q:save', async (id) => { const x = task(id); if (!x.branch) throw new Error('There is nothing to save.'); const b = await merge(x.root, x.branch, x.learned); x.branch = null; await queue.remove(id); return b; });
 handle('discard', drop);
 // Security: scanners read a clean copy of the last commit, never the user's folder.
 let have;
@@ -233,10 +254,10 @@ else {
       const r = await inspect(saved.project).catch(() => null);
       if (r?.ok) { project = { root: r.root, branch: r.branch, dirty: r.dirty, test: await testCommand(r.root) }; await rm(trees, { recursive: true, force: true }); await git(r.root, 'worktree', 'prune').catch(() => {}); }
     }
-    open();
+    await queue.load(); open();
   });
   app.on('activate', () => { if (!w && app.isReady()) open(); });
   app.on('window-all-closed', () => { if (process.platform !== 'darwin') app.quit(); });
   let clean = false;
-  app.on('before-quit', (e) => { if (clean || !(run || duo)) return; e.preventDefault(); Promise.allSettled([drop(), duo?.close()]).finally(() => { clean = true; app.quit(); }); });
+  app.on('before-quit', (e) => { if (clean || !(run || duo || queue.going)) return; e.preventDefault(); Promise.allSettled([drop(), duo?.close(), queue.stop()]).finally(() => { clean = true; app.quit(); }); });
 }

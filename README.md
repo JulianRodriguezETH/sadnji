@@ -44,6 +44,19 @@ Sometimes no blend can pass, because one agent tests that `$15` is a valid price
 
 This takes two short calls, plus one for each fix, and only when no blend passes.
 
+## The queue
+
+Leave a list of tasks and go to sleep. Paste it as points and each one becomes a task. The app takes them one by one: both agents build it, the best mix is found, contradictions are settled and your tests run. Nothing in your folder moves.
+
+In the morning every task has its own branch, with what happened, how long it took, how many tokens it used, the rulings and the code. **Save to my folder** merges it, **Discard** deletes the branch.
+
+- **If an account runs out of usage,** the app reads when it comes back, waits, and the agent carries on with what it had written. The other one does not start over.
+- **If a task fails,** it says why and goes on with the next. Two in a row with the same problem, such as a lost sign-in, stop the queue.
+- **If a test you already had is gone from the result,** the task is marked to look at and says which one.
+- **You set a limit:** up to 3, 5, 10 or all of them. Each task costs about twice what one agent would spend.
+- Every task starts from your last commit, not from the task before it. If you quit the app, the one it was working on goes back to waiting.
+- Your computer stays awake while the queue works, but closing the lid of a laptop still puts it to sleep.
+
 ## The dashboard
 
 ![The ranking with one project open beside it](docs/dashboard.jpg)
@@ -168,4 +181,4 @@ npm run test:packaged -- <program>   # opens a packaged app and checks it
 
 ## License
 
-MIT. An independent project, not affiliated with Anthropic or OpenAI. Fonts: Turret Road, Tomorrow, VT323 and JetBrains Mono, under the SIL Open Font License.
+MIT. An independent project, not affiliated with Anthropic or OpenAI. Fonts: Turret Road, Tomorrow, Michroma, VT323 and JetBrains Mono, under the SIL Open Font License.
