@@ -27,7 +27,7 @@ try {
   assert.match(await w.textContent('#pick'), /shop-api/); await w.click('#enter'); await w.waitForTimeout(900);
 
   // one terminal for both, open from the start
-  assert.equal(await w.isVisible('.pair'), true); assert.match(await w.textContent('.talk'), /Both are here, in shop-api/); await w.keyboard.type('Make it <b>bold</b>'); await w.keyboard.press('Enter'); await w.waitForSelector('#merge:not([hidden])'); assert.match(await w.textContent('.talk'), /Make it <b>bold<\/b>[\s\S]*Claude[\s\S]*claude\.js[\s\S]*Codex[\s\S]*codex\.js/); if (shots) await w.screenshot({ path: `${shots}/e0.png` });
+  assert.equal(await w.isVisible('.pair'), true); assert.match(await w.textContent('.talk'), /Both are here, in shop-api/); assert.equal(await w.textContent('#lead'), 'Claude leads'); assert.match(await w.textContent('.talk'), /Claude decides, splits the work/); await w.click('#lead'); assert.equal(await w.textContent('#lead'), 'Codex leads'); await w.click('#lead'); assert.equal(await w.textContent('#lead'), 'Side by side'); assert.match(await w.textContent('.talk'), /Claude goes first/); await w.keyboard.type('Make it <b>bold</b>'); await w.keyboard.press('Enter'); await w.waitForSelector('#merge:not([hidden])'); assert.match(await w.textContent('.talk'), /Make it <b>bold<\/b>[\s\S]*Claude[\s\S]*claude\.js[\s\S]*Codex[\s\S]*codex\.js/); if (shots) await w.screenshot({ path: `${shots}/e0.png` });
   assert.deepEqual(readFileSync(log, 'utf8').trim().split('\n').map((l) => JSON.parse(l).me), ['claude', 'codex']); assert.equal(git('status', '--porcelain'), ''); assert.match(git('branch', '--list', 'sadnji/together-*'), /together/);
 
   // any account of this computer: pick one, and both the shared terminal and the plain one use it
@@ -110,11 +110,13 @@ try {
 
   // a folder with no history: one press and it is a project
   const rings = path.join(dir, 'rings'); mkdirSync(rings); writeFileSync(path.join(rings, 'a.js'), '1\n'); const choose = (p) => app.evaluate(({ dialog }, x) => { dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [x] }); }, p); await choose(rings); await w.click('#pick'); await w.waitForFunction(() => /rings has no history yet/.test(document.querySelector('.talk').textContent)); if (shots) { await w.waitForTimeout(900); await w.screenshot({ path: `${shots}/fresh.png` }); }
-  await w.click('.talk button:text-is("Start it here")'); await w.waitForFunction(() => document.querySelector('#pick').textContent === 'rings' && /Both are here, in rings/.test(document.querySelector('.talk').textContent)); assert.equal(execFileSync('git', ['ls-files'], { cwd: rings }).toString().trim(), 'a.js'); await choose(repo); await w.click('#pick'); await w.waitForFunction(() => document.querySelector('#pick').textContent === 'shop-api');
+  await w.click('.talk button:text-is("Start it here")'); await w.waitForFunction(() => document.querySelector('#pick').textContent === 'rings' && /Both are here, in rings/.test(document.querySelector('.talk').textContent)); assert.equal(execFileSync('git', ['ls-files'], { cwd: rings }).toString().trim(), 'a.js'); 
+  await w.click('#lead'); await w.fill('#ask textarea', 'Make a small shop'); await w.keyboard.press('Enter'); await w.waitForSelector('.todo li'); await w.waitForFunction(() => document.querySelectorAll('.todo .done').length === 2 && /Both parts are ready/.test(document.querySelector('.talk').textContent)); assert.deepEqual(await w.locator('.todo span').allTextContents(), ['Make the base', 'Finish it']); if (shots) { await w.waitForTimeout(700); await w.screenshot({ path: `${shots}/lead.png` }); }
+  await w.click('#merge'); await w.waitForFunction(() => /Saved to your folder, on main/.test(document.querySelector('.talk').textContent)); assert.equal(execFileSync('git', ['ls-files'], { cwd: rings }).toString().trim(), 'a.js\npart1.txt\npart2.txt\nredone.txt'); await w.click('#lead'); await w.click('#lead'); await choose(repo); await w.click('#pick'); await w.waitForFunction(() => document.querySelector('#pick').textContent === 'shop-api');
 
   const rejects = await w.evaluate(async () => { const no = async (f) => { try { await f(); return 'allowed'; } catch { return 'blocked'; } }; return [await no(() => window.bridge.termOpen({ kind: 'shell; id' })), await no(() => window.bridge.termOpen({ kind: 'claude', resume: 'x; touch /tmp/x' })), await no(() => window.bridge.run({ prompt: 5 }))]; });
   assert.deepEqual(rejects, ['blocked', 'blocked', 'blocked']);
   assert.throws(() => readFileSync('/tmp/sadnji-pwned')); assert.deepEqual(errors, []);
-  console.log('ok: shared terminal, linking, dashboard, run, keep, mixer, queue, security, pentest guard, terminals, resume, usage, new project, bridge');
+  console.log('ok: shared terminal, linking, dashboard, run, keep, mixer, queue, security, pentest guard, terminals, resume, usage, new project, one in charge, bridge');
 } finally { await app.close(); }
 execFileSync('rm', ['-rf', dir]);

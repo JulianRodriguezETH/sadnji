@@ -5,6 +5,7 @@ import { chmodSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSy
 import os from 'node:os';
 import path from 'node:path';
 import { Duo } from '../src/core/duo.js';
+import { orders, words } from '../src/core/lead.js';
 import { command } from '../src/core/adapters.js';
 
 const unix = { skip: process.platform === 'win32' };
@@ -46,4 +47,22 @@ test('a picture reaches both, also the one who was not asked at first', unix, as
 test('signed out: it says so, and the same message can go again', unix, async () => {
   const { duo, events, calls } = lab({ FAKE_BROKEN: 'claude' }); await duo.send('Look'); const t = events.find((e) => e.type === 'trouble'); assert.equal(t.out, true); const b = calls().at(-1); assert.equal(b.me, 'codex'); assert.doesNotMatch(b.prompt, /went first/, 'nobody went before it');
   delete duo.env.FAKE_BROKEN; await assert.rejects(duo.again('codex'), /nothing left/); await duo.again('claude'); const c = calls().at(-1); assert.equal(c.me, 'claude'); assert.equal(c.prompt.match(/The user says/g).length, 1); assert.match(c.prompt, /Look[\s\S]*Codex answered[\s\S]*Codex went first/); await assert.rejects(duo.again('claude'), /nothing left/); await duo.close();
+});
+
+test('reads the tasks however they are dressed, and the words for the user', () => {
+  const o = orders('Vamos simple.\n\n### **TASK 1: Crear la base**\nWHAT: a\nDONE: b\n- TASK 2 - Pintar\nWHAT: c'); assert.equal(o.say, 'Vamos simple.'); assert.deepEqual(o.tasks, [{ title: 'Crear la base', body: 'WHAT: a\nDONE: b' }, { title: 'Pintar', body: 'WHAT: c' }]); assert.deepEqual(orders('Just an answer about a task'), { say: 'Just an answer about a task', tasks: [] });
+  assert.deepEqual(words('Bien.\n**FOR THE USER:** Ya funciona.\nMira X.\nVERDICT: APPROVED'), { notes: 'Bien.', user: 'Ya funciona.\nMira X.' }); assert.deepEqual(words('a.js: falta\nVERDICT: CHANGES'), { notes: 'a.js: falta', user: '' }); assert.equal(words('Ok\nTASK 2: x\nVERDICT: APPROVED').notes, 'Ok');
+});
+test('Claude leads: it decides, Codex works, Claude checks and sends it back once', unix, async () => {
+  const { duo, events, git, calls } = lab(); await duo.send('Make a shop', [], { lead: 'claude', cmd: 'test -f part1.txt' }); const c = calls(); assert.deepEqual(c.map((x) => x.me), ['claude', 'codex', 'claude', 'codex', 'claude', 'codex', 'claude']);
+  for (const x of c.filter((y) => y.me === 'claude')) assert.ok(x.args.includes('--tools'), 'the one in charge cannot write'); assert.match(c[0].prompt, /Make a shop[\s\S]*You are in charge here, and Codex works for you[\s\S]*test -f part1\.txt/); assert.match(c[1].prompt, /Make a shop[\s\S]*Claude is in charge[\s\S]*TASK 1 of 2: Make the base\nWHAT: write base\.js/); assert.doesNotMatch(c[3].prompt, /Make a shop/, 'nothing is sent twice'); assert.match(c[2].prompt, /part1\.txt[\s\S]*The tests pass/); assert.match(c[5].prompt, /misses the empty case/); assert.match(c[6].prompt, /This was the last task/); assert.ok(c[6].prompt.includes('part2.txt') && !c[6].prompt.includes('+++ b/part1.txt'), 'it only sees this task');
+  assert.deepEqual(events.find((e) => e.type === 'plan').tasks, ['Make the base', 'Finish it']); assert.deepEqual(events.filter((e) => e.type === 'task').map((e) => `${e.i}${e.state}`), ['0going', '0done', '1going', '1again', '1done']); const end = events.filter((e) => e.type === 'turn'); assert.equal(end.length, 1); assert.equal(end[0].text, 'Both parts are ready.'); assert.deepEqual(end[0].files.map((f) => f.file).sort(), ['part1.txt', 'part2.txt', 'redone.txt']);
+  assert.deepEqual(git('log', '--format=%s', duo.branch).trim().split('\n'), ['Codex: Finish it', 'Codex: Finish it', 'Codex: Make the base', 'first']); const n = calls().length; await duo.send('What is this?', [], { lead: 'claude' }); assert.equal(calls().length, n + 1, 'a question is only answered'); assert.equal(events.filter((e) => e.type === 'turn').at(-1).text, 'It is a shop.'); await duo.send('@codex hi', [], { lead: 'claude' }); assert.equal(calls().at(-1).me, 'codex'); await duo.close();
+});
+test('the one in charge takes over when the other cannot, and may change the plan', unix, async () => {
+  let l = lab({ FAKE_PICKY: '1' }); await l.duo.send('Make a shop', [], { lead: 'claude' }); let e = l.events.filter((x) => x.type === 'task' && x.i === 0); assert.deepEqual(e.map((x) => x.state), ['going', 'again', 'again', 'taken', 'done']); assert.equal(e.at(-1).by, 'claude'); assert.match(l.git('log', '--format=%s', l.duo.branch), /Claude: Make the base/); await l.duo.close();
+  l = lab({ FAKE_BROKEN: 'codex' }); await l.duo.send('Make a shop', [], { lead: 'claude' }); assert.equal(l.events.filter((x) => x.type === 'trouble').every((x) => x.agent === 'codex' && x.out !== undefined), true); assert.deepEqual(l.events.filter((x) => x.type === 'task' && x.state === 'done').map((x) => x.by), ['claude', 'claude']); assert.equal(l.calls().filter((c) => c.me === 'codex').length, 1, 'it is not asked again'); assert.equal(l.events.filter((x) => x.type === 'turn').at(-1).text, 'I finished it myself.'); await l.duo.close();
+  l = lab({ FAKE_REPLAN: '1' }); await l.duo.send('Make a shop', [], { lead: 'claude' }); assert.deepEqual(l.events.filter((x) => x.type === 'plan').at(-1).tasks, ['Make the base', 'Another way']); assert.match(l.calls()[3].prompt, /TASK 2 of 2: Another way/); await l.duo.close();
+  l = lab({ FAKE_BROKEN: 'claude' }); await assert.rejects(l.duo.send('Make a shop', [], { lead: 'claude' }), /Nobody/); assert.equal(l.events.at(-1).type, 'idle'); delete l.duo.env.FAKE_BROKEN; await l.duo.again('claude'); assert.ok(l.events.some((x) => x.type === 'plan')); await l.duo.close();
+  l = lab({ FAKE_HANG: '1' }); const p = l.duo.send('Slow', [], { lead: 'codex' }); setTimeout(() => l.duo.stop(), 900); await p; assert.equal(l.events.at(-1).stopped, true); await l.duo.close();
 });

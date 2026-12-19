@@ -8,9 +8,13 @@
 
 ## One terminal for both
 
-![One terminal with a message, Claude's answer and Codex's answer below it](docs/terminals.jpg)
+![Claude's plan with three tasks: one done, one sent back with the reason, one waiting, and Codex working](docs/lead.jpg)
 
-It is the first thing you see. Write once: Claude goes first, then Codex sees the answer and the change, fixes what is wrong and carries on. Start a message with `@claude` or `@codex` to talk to only one.
+It is the first thing you see. Say what you want, and **Claude leads**: it reads the project, makes the decisions and splits the work into tasks. Codex does them one at a time. After each one your tests run and Claude checks the change. If something is wrong it goes back with the reason, up to twice, and then Claude finishes it itself. It may also change the tasks that are left when it learns something on the way. If you only ask a question, Claude just answers.
+
+The one in charge cannot edit files while it decides and checks. It thinks and reads, and the other one writes, so a strong model in charge and a fast one at work is a good pair.
+
+The button next to the message changes who leads: Claude, Codex, or **Side by side**, where Claude goes first and Codex sees the answer and the change, fixes what is wrong and carries on. Start a message with `@claude` or `@codex` to talk to only one.
 
 Drop or paste a picture or a file and you see it right there; click to see it big. Both get a copy, so your original stays as it was. In a terminal with Claude alone, point at `[Image #3]` and the picture comes up.
 

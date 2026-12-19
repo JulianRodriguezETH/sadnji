@@ -130,3 +130,59 @@ Do not commit. Finish with one sentence.`;
 
 /** The usage limit cut it off. The files it had written are still there. */
 export const back = (prompt) => `You started this before and were cut off by a usage limit. Part of it may already be done in the current directory. Look at what is there, then finish it.\n\n${prompt}`;
+
+// ---- one leads, the other works ----
+const FORM = `TASK 1: a short title
+WHAT: what to do, in which files, with every decision already made
+DONE: how you will know it is right
+TASK 2: ...`;
+
+/** The one in charge decides and splits the work. It writes no files. */
+export const lead = (worker, news, cmd) => `${news}
+
+You are in charge here, and ${worker} works for you. Decide how this should be done and give ${worker} the work. Do not edit files and do not write the code yourself.
+If the user only asked something, or if you need an answer from them before anything can start, just answer and write no tasks.
+Otherwise read what you need from the project first. Then write one or two sentences for the user with what you decided and why, in their language, and after that the tasks, from 1 to 6, in the order they should be done, in exactly this form:
+${FORM}
+${worker} is fast but does not see your thoughts, so leave nothing to guess. Do not split what is better done in one go: one task is fine. Ask for tests where they make sense${cmd ? `; they are run with "${cmd}"` : ''}. Write the titles in the user's language.`;
+
+/** What the worker gets: one task at a time. */
+export const order = ({ me, boss, news, task, n, of }) => `${news ? `${news}\n\nYou are ${me}. ${boss} is in charge and has split this into ${of === 1 ? 'one task' : `${of} tasks`}. Do only the one below. What the user wants is above, so you know what it is for.\n\n` : `${boss} gives you the next task.\n\n`}TASK ${n} of ${of}: ${task.title}
+${task.body}
+
+Work only inside the current directory and do not commit. If something in the task cannot be right, do what makes sense and say so. Finish with one or two sentences.`;
+
+/** The one in charge looks at what came back. */
+export const inspect = ({ worker, task, n, of, text, diff, tests, last, left }) => `${worker} says task ${n} is done. Do not edit files.
+
+TASK ${n}: ${task.title}
+${task.body}
+
+${worker} says:
+<answer>
+${String(text).replace(/<\/?answer>/gi, '')}
+</answer>
+
+${diff ? `This is the change:\n${fence(diff)}\n\n${SHORT}` : 'No file was changed.'}${tests ? `\n\n${tests}` : ''}
+
+Is it what you asked for, and does it work? Ask for changes only if something is wrong or missing, not for style: one line for each, with the file and what to change.${last ? ' This was the last task. If you approve it, add one line that starts with "FOR THE USER:" and says in one to three sentences, in their language, what is ready now and anything they should know.' : left ? ` If what you saw changes what comes next, write the tasks that are left again, in the same form, starting at TASK ${n + 1}. If not, do not repeat them.` : ''}
+End with exactly one line: "VERDICT: APPROVED" or "VERDICT: CHANGES".`;
+
+export const redo = (boss, notes, tests) => `${boss} checked it and it is not ready:
+
+<review>
+${notes}
+</review>${tests ? `\n\n${tests}` : ''}
+
+Fix that. Do not commit. Finish with one sentence.`;
+
+/** The worker could not, so the one in charge does it. */
+export const take = (worker, task, why) => `${worker} could not finish this task, so do it yourself now. You may edit files.
+
+TASK: ${task.title}
+${task.body}
+
+What went wrong:
+${why}
+
+Work only inside the current directory and do not commit. Finish with one to three sentences for the user, in their language, with what is ready now.`;

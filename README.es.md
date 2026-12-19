@@ -8,9 +8,13 @@
 
 ## Una terminal para los dos
 
-![Una terminal con un mensaje, la respuesta de Claude y debajo la de Codex](docs/terminals.jpg)
+![El plan de Claude con tres tareas: una lista, otra devuelta con su razón y otra en espera, mientras Codex trabaja](docs/lead.jpg)
 
-Es lo primero que ves. Escribes una vez: Claude va primero, y Codex ve su respuesta y su cambio, corrige lo que esté mal y sigue. Empieza con `@claude` o `@codex` para hablar solo con uno.
+Es lo primero que ves. Dices qué quieres y **Claude dirige**: lee el proyecto, toma las decisiones y reparte el trabajo en tareas. Codex las hace una por una. Después de cada una corren tus pruebas y Claude revisa el cambio. Si algo está mal, lo devuelve con la razón, hasta dos veces, y después lo termina él. También puede cambiar las tareas que faltan si aprende algo por el camino. Si solo preguntas algo, Claude responde y ya.
+
+El que dirige no puede editar archivos mientras decide y revisa. Él piensa y lee, y el otro escribe, así que un modelo fuerte al mando y uno rápido trabajando hacen buena pareja.
+
+El botón junto al mensaje cambia quién dirige: Claude, Codex o **Side by side**, donde Claude va primero y Codex ve su respuesta y su cambio, corrige lo que esté mal y sigue. Empieza con `@claude` o `@codex` para hablar solo con uno.
 
 Arrastra o pega una imagen o un archivo y lo ves ahí mismo, en miniatura; haz clic para verlo grande. Los dos reciben una copia, así que tu original no cambia. En una terminal de Claude sola, al pasar el mouse por `[Image #3]` se ve la imagen.
 

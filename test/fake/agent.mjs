@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Stands in for both CLIs in tests. It speaks their real output formats.
 import { spawn } from 'node:child_process';
-import { appendFileSync, mkdirSync, writeFileSync, existsSync } from 'node:fs';
+import { appendFileSync, mkdirSync, readFileSync, writeFileSync, existsSync } from 'node:fs';
 import path from 'node:path';
 const me = path.basename(process.argv[1]).replace(/\.\w+$/, '');
 const args = process.argv.slice(2);
@@ -22,6 +22,11 @@ const readOnly = args.includes('read-only') || args.includes('--tools');
 const round = Number(process.env.FAKE_APPROVE_AT ?? 1);
 let text = 'done';
 if (readOnly && prompt.includes('Rule on each one')) text = [...prompt.matchAll(/^POINT (\d+): "(.+)"$/gm)].map(([, n, name]) => `POINT ${n}: ${/^refuses \$15/.test(name) ? 'DROP | TASK | The task gives $15 as an example of a price.' : /words/.test(name) ? 'KEEP | SENSE | A word is not a price, and silence would hide the mistake.' : 'KEEP | TASK | The task gives $15 as an example of a price.'}`).join('\n');
+else if (readOnly && prompt.includes('You are in charge here')) text = /\?\s*$/m.test(prompt.split('You are in charge')[0].trim()) ? 'It is a shop.' : 'I keep it small.\n\n**TASK 1: Make the base**\nWHAT: write base.js\nDONE: it exists\n\nTASK 2: Finish it\nWHAT: write the rest\nDONE: it runs';
+else if (readOnly && / says task \d+ is done/.test(prompt)) { const n = Number(prompt.match(/says task (\d+)/)[1]); const tries = process.env.FAKE_PICKY === String(n) ? 9 : n === 2 ? 1 : 0; const f = `${process.env.FAKE_LOG}.look${n}`; const seen = existsSync(f) ? readFileSync(f, 'utf8').length : 0; writeFileSync(f, 'x'.repeat(seen + 1)); text = seen < tries ? 'codex.js: it misses the empty case\nVERDICT: CHANGES' : `${process.env.FAKE_REPLAN && n === 1 ? 'TASK 2: Another way\nWHAT: do it like this\nDONE: it runs\n' : ''}Good.\nFOR THE USER: Both parts are ready.\nVERDICT: APPROVED`; }
+else if (prompt.includes('gives you the next task') || prompt.includes('is in charge and has split')) { const f = `part${prompt.match(/TASK (\d+) of/)[1]}.txt`; writeFileSync(f, `${me}\n`); text = `${f} is done.`; }
+else if (prompt.includes('checked it and it is not ready')) { writeFileSync('redone.txt', `${me}\n`); text = 'Fixed.'; }
+else if (prompt.includes('do it yourself now')) { writeFileSync('boss.txt', `${me}\n`); text = 'I finished it myself.'; }
 else if (readOnly) text = prompt.includes(`fix${round - 1}`) || round === 1 ? 'Good.\nVERDICT: APPROVED' : 'app.js: missing case\nVERDICT: CHANGES';
 else if (prompt.includes('reviewed your change')) { let i = 1; while (existsSync(`fix${i}.txt`)) i++; writeFileSync(`fix${i}.txt`, `fix${i}\n`); }
 else if (prompt.includes('test command failed')) writeFileSync('pass', '');

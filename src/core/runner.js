@@ -218,7 +218,7 @@ export class Run extends EventEmitter {
       child.stdout.on('data', add);
       child.stderr.on('data', add);
       child.stdin.end();
-      const end = (code) => { this.say({ type: 'finish', agent: 'test', verb: 'tests', ok: code === 0 }); ok({ code, output }); };
+      const t = setTimeout(() => { add('\nStopped after 5 minutes'); this.kill([child]); }, 300_000); const end = (code) => { clearTimeout(t); this.say({ type: 'finish', agent: 'test', verb: 'tests', ok: code === 0 }); ok({ code, output }); };
       child.on('error', (e) => { add(e.message); end(1); });
       child.on('close', (code) => end(code ?? 1));
     });

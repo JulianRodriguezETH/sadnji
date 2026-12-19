@@ -163,7 +163,7 @@ async function both() {
   if (!project) throw new Error('Open a folder first.'); if (duo) return duo; const a = await agents(); for (const k of ['claude', 'codex']) cli[k] = a[k].found;
   duo = new Duo({ project: project.root, treeRoot: trees, env: mineEnv(), here: { ...cli }, models: { ...brain } }); duo.on('event', (e) => send('duo', e)); return duo;
 }
-handle('duo:send', async (text, ids = []) => { if (!Array.isArray(ids) || ids.length > 10) throw new Error('Ten files at a time.'); const files = ids.map((i) => { const f = held.get(i); if (!f) throw new Error('One of the files is gone. Drop it again.'); return f; }); await (await both()).send(str(text, 100_000), files); return true; });
+handle('duo:send', async (text, ids = [], how = {}) => { if (!Array.isArray(ids) || ids.length > 10) throw new Error('Ten files at a time.'); const files = ids.map((i) => { const f = held.get(i); if (!f) throw new Error('One of the files is gone. Drop it again.'); return f; }); await (await both()).send(str(text, 100_000), files, { lead: Object.hasOwn(KEY, how?.lead ?? '') ? how.lead : null, cmd: str(how?.cmd ?? '', 2000) }); return true; });
 // Pictures and files dropped on a terminal. The page gets a number for each one, never a path to use.
 const held = new Map(); let count = 0;
 const turn = process.platform === 'darwin' ? async (a, b) => (await sh('/usr/bin/sips', ['-s', 'format', 'jpeg', a, '--out', b], { timeout: 20_000 })) !== null && existsSync(b) : null;
