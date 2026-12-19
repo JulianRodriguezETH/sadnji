@@ -14,7 +14,7 @@ It is the first thing you see. Say what you want, and **Claude leads**: it reads
 
 The one in charge cannot edit files while it decides and checks. It thinks and reads, and the other one writes, so a strong model in charge and a fast one at work is a good pair.
 
-The button next to the message changes who leads: Claude, Codex, or **Side by side**, where Claude goes first and Codex sees the answer and the change, fixes what is wrong and carries on. Start a message with `@claude` or `@codex` to talk to only one.
+The button next to the message changes who leads: Claude, Codex, or **Side by side**, where Claude goes first and Codex sees the answer and the change, fixes what is wrong and carries on. Start a message with `@claude` or `@codex` to talk to only one. To use Claude or Codex alone all the time, close the shared terminal with its ×; **Both** brings it back.
 
 Drop or paste a picture or a file and you see it right there; click to see it big. Both get a copy, so your original stays as it was. In a terminal with Claude alone, point at `[Image #3]` and the picture comes up.
 
@@ -73,7 +73,7 @@ In the morning every task has its own branch, with what happened, how long it to
 One list, best rated first: 28 open source projects for pentest, defense, agents and learning, ranked by GitHub stars. While it is open, the list is refreshed from GitHub every ten minutes. Rows move when the ranking changes, and popular projects on the topics `pentesting` and `claude-code` join on their own. Your week (tokens, sessions, security findings) sits on top.
 
 - **Pick one** to read what it is in plain words.
-- **Link to both** installs it if it has to ([Homebrew](https://brew.sh) for programs, the [skills](https://github.com/vercel-labs/skills) installer for skills) and tells Claude and Codex what it is and how to use it. From your next message on, both know it.
+- **Link to both** installs it if it has to ([Homebrew](https://brew.sh) for programs, the [skills](https://github.com/vercel-labs/skills) installer for skills) and tells Claude and Codex what it is and how to use it. From your next message on, both know it, and so does any window you open with Claude or Codex alone. The × on its name unlinks it.
 - **Run it** opens a terminal with the command typed. Attacks never start by themselves, and the agents are told not to start them: you press Enter.
 - **Scan** and **Pentest my app** are already part of the app, see below.
 - **Search GitHub** finds any other public project, and you can link that too.

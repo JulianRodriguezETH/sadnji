@@ -118,7 +118,8 @@ export class Duo extends Run {
   }
 
   /** Both know about it from the next message on. */
-  link({ id, name, text, allow }) { if (this.links.some((l) => l.id === id)) return; this.links.push({ id, name }); this.log.push({ who: 'link', name, text }); if (allow) this.allow = [...(this.allow ?? []), allow]; }
+  link({ id, name, text, allow }) { if (this.links.some((l) => l.id === id)) return; this.links.push({ id, name, allow }); this.log.push({ who: 'link', name, text }); this.allow = this.links.map((l) => l.allow).filter(Boolean); }
+  unlink(id) { const l = this.links.find((x) => x.id === id); if (!l) return; this.links = this.links.filter((x) => x !== l); this.allow = this.links.map((x) => x.allow).filter(Boolean); this.log.push({ who: 'unlink', name: l.name }); }
 
   /** Puts their work in the user's folder, only when asked. */
   async merge() {

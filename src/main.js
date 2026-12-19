@@ -14,6 +14,7 @@ import { command } from './core/adapters.js';
 import { models, named } from './core/models.js';
 import { installed, scan, ownTarget } from './core/scan.js';
 import { SHELF, commandFor, brief } from './core/tools.js';
+import { Linked } from './core/linked.js';
 import { GitHub, REPO, intro } from './core/github.js';
 import { accounts, as, create, KEY } from './core/accounts.js';
 import { Duo } from './core/duo.js';
@@ -36,6 +37,7 @@ else { // the app was called sadnjiqnd before: bring the settings over once
   if (!existsSync(path.join(now, 'settings.json')) && existsSync(path.join(old, 'settings.json'))) for (const f of ['settings.json', 'stars.json', 'Local Storage']) try { cpSync(path.join(old, f), path.join(now, f), { recursive: true }); } catch { /* it starts fresh */ }
 }
 const trees = path.join(app.getPath('userData'), 'worktrees');
+const linked = new Linked(path.join(app.getPath('userData'), 'linked'));
 const drops = path.join(app.getPath('userData'), 'drops');
 const settings = path.join(app.getPath('userData'), 'settings.json');
 let w; let project = null; let run = null; let env = { ...process.env };
@@ -202,11 +204,13 @@ handle('duo:merge', async () => { if (!duo) throw new Error('There is nothing ne
 handle('agent:get', async (agent) => { const t = AGENTS[agentOf(agent)]; if (getting) throw new Error('Something is already installing.'); getting = install(t, { env, cwd: os.homedir(), say: (line) => send('install', { id: t.id, line }) }); try { await getting.done; } finally { getting = null; } const a = await agents(); if (duo) duo.here = { claude: a.claude.found, codex: a.codex.found }; return a; });
 handle('duo:link', async (what, again) => {
   const id = str(what, 150); const t = SHELF.find((x) => x.id === id); if (!t && !REPO.test(id)) throw new Error('Bad project name'); if (getting) throw new Error('Something is already being linked.'); const d = await both(); if (d.going) throw new Error('Wait until they finish, then link it.'); if (d.links.some((l) => l.id === id)) return true;
-  const say = (line) => send('install', { id, line }); let text = t ? brief(t) : 'Use it as reference, or propose the smallest integration that helps this project.';
+  const say = (line) => send('install', { id, line }); const kept = again ? linked.text(project.root, id) : ''; let text = t ? brief(t) : 'Use it as reference, or propose the smallest integration that helps this project.';
   if (t?.get) { if (t.get.skills) await d.ready(); if (!(await present([t], env, d.dir ?? project.root))[t.id]) { getting = install(t, { env, cwd: t.get.skills ? d.dir : os.homedir(), say }); try { await getting.done; } finally { getting = null; } } if (t.get.skills) await d.save('Link', t.name); have = undefined; }
-  if (!t?.get?.skills && t?.plug !== 'scan') { say('Reading what it does'); const r = await hub.readme(t?.repo ?? id).catch((e) => { if (!t) throw e; return ''; }); if (r) text = `${reference(t?.repo ?? id, r)}\n${text}`; else text = `${t.name} (${t.repo}): ${t.about}\n${text}`; }
-  d.link({ id, name: t?.name ?? id, text, allow: t?.plug === 'scan' ? t.bin : undefined }); return true;
+  if (kept) text = kept; else if (!t?.get?.skills && t?.plug !== 'scan') { say('Reading what it does'); const r = await hub.readme(t?.repo ?? id).catch((e) => { if (!t) throw e; return ''; }); if (r) text = `${reference(t?.repo ?? id, r)}\n${text}`; else text = `${t.name} (${t.repo}): ${t.about}\n${text}`; }
+  if (!t?.get?.skills) linked.add(project.root, { id, name: t?.name ?? id.split('/')[1], repo: t?.repo ?? id, text }); // skills are in the project already
+  d.link({ id, name: t?.name ?? id.split('/')[1], text, allow: t?.plug === 'scan' ? t.bin : undefined }); return true;
 });
+handle('duo:unlink', async (what) => { const id = str(what, 150); const d = await both(); if (d.going) throw new Error('Wait until they finish.'); d.unlink(id); linked.remove(project.root, id); return true; });
 handle('hub:about', async (repo) => intro(await hub.raw(str(repo, 150))));
 handle('sec:scan', async () => {
   if (!project) throw new Error('Open a folder first.'); have ??= await installed(env); if (!Object.values(have).some(Boolean)) throw new Error('Install at least one scanner first.');
@@ -229,9 +233,11 @@ handle('term:open', async ({ kind, cols, rows, resume, target, mine: own, tool }
     its = as(env, kind, s.config === path.join(os.homedir(), `.${kind}`) ? null : s.config); // the account it was made with
     cwd = s.cwd; line = kind === 'claude' ? `claude --resume ${s.id}` : `codex resume ${s.id}`;
   }
+  const tell = project && cwd === project.root && !resume && !win && (kind === 'claude' || kind === 'codex') ? linked.note(cwd) : ''; // what is linked reaches this window too
   const typed = kind === 'tool' ? commandFor(str(tool, 40)) : ''; if (typed) line = ''; if (typed || kind === 'claude' || kind === 'codex') cwd ??= os.homedir(); // signing in needs no project
   if (!cwd) throw new Error('Open a folder first.');
   let extra = [];
+  if (tell) { extra = ['sh', kind === 'claude' ? tell : `developer_instructions=${JSON.stringify(tell)}`, linked.dir(cwd)]; line += kind === 'claude' ? ' --append-system-prompt "$1" --add-dir "$2"' : ' -c "$1"'; }
   if (kind === 'shannon-setup') line = 'npx --yes @keygraph/shannon@latest setup';
   if (kind === 'shannon') { // it attacks for real: this computer only, and only with the owner's word
     if (own !== true) throw new Error('Confirm that the app is yours first.'); const url = ownTarget(str(target, 300));

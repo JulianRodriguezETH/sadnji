@@ -14,7 +14,7 @@ Es lo primero que ves. Dices qué quieres y **Claude dirige**: lee el proyecto, 
 
 El que dirige no puede editar archivos mientras decide y revisa. Él piensa y lee, y el otro escribe, así que un modelo fuerte al mando y uno rápido trabajando hacen buena pareja.
 
-El botón junto al mensaje cambia quién dirige: Claude, Codex o **Side by side**, donde Claude va primero y Codex ve su respuesta y su cambio, corrige lo que esté mal y sigue. Empieza con `@claude` o `@codex` para hablar solo con uno.
+El botón junto al mensaje cambia quién dirige: Claude, Codex o **Side by side**, donde Claude va primero y Codex ve su respuesta y su cambio, corrige lo que esté mal y sigue. Empieza con `@claude` o `@codex` para hablar solo con uno. Para usar siempre solo a Claude o a Codex, cierra la terminal compartida con su ×; **Both** la trae de vuelta.
 
 Arrastra o pega una imagen o un archivo y lo ves ahí mismo, en miniatura; haz clic para verlo grande. Los dos reciben una copia, así que tu original no cambia. En una terminal de Claude sola, al pasar el mouse por `[Image #3]` se ve la imagen.
 
@@ -73,7 +73,7 @@ Por la mañana cada tarea tiene su rama, con lo que pasó, cuánto tardó, los t
 Una sola lista, los mejor valorados primero: 28 proyectos de código abierto para pentest, defensa, agentes y aprendizaje, ordenados por estrellas de GitHub. Mientras está abierta se actualiza cada diez minutos. Las filas se mueven cuando cambia el orden, y los proyectos populares de los temas `pentesting` y `claude-code` entran solos. Arriba está tu semana (tokens, sesiones, hallazgos de seguridad).
 
 - **Elige uno** y lees qué es, en palabras sencillas.
-- **Link to both** lo instala si hace falta ([Homebrew](https://brew.sh) para programas, el instalador de [skills](https://github.com/vercel-labs/skills) para skills) y les explica a Claude y a Codex qué es y cómo usarlo. Desde tu siguiente mensaje los dos lo conocen.
+- **Link to both** lo instala si hace falta ([Homebrew](https://brew.sh) para programas, el instalador de [skills](https://github.com/vercel-labs/skills) para skills) y les explica a Claude y a Codex qué es y cómo usarlo. Desde tu siguiente mensaje los dos lo conocen, y también cualquier ventana que abras con Claude o Codex solo. La × de su nombre lo desenlaza.
 - **Run it** abre una terminal con el comando escrito. Los ataques nunca arrancan solos, y los agentes tienen la instrucción de no lanzarlos: tú pulsas Enter.
 - **Search GitHub** encuentra cualquier otro proyecto público, y también lo puedes enlazar.
 
