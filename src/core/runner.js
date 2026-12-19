@@ -151,6 +151,8 @@ export class Run extends EventEmitter {
   }
 
   // ---- processes ----
+  where(lane) { return this.trees[lane]; }
+
   /** How long an agent may stay silent, in ms: before its first sign of work, between messages, while a command runs, and after it has finished. `margin` is how long after the limit is back to try again. */
   patience = { first: 5 * 60_000, idle: 10 * 60_000, tool: 20 * 60_000, exit: 15_000, margin: 120_000 };
 
@@ -163,7 +165,7 @@ export class Run extends EventEmitter {
     let last = '';
     let end = null;
     let err = '';
-    const child = this.spawn(bin, args, this.trees[lane]);
+    const child = this.spawn(bin, args, this.where(lane));
     child.stderr.on('data', (d) => { err = (err + d).slice(-4000); });
     child.stdin.on('error', () => {});
     child.stdin.end(prompt);

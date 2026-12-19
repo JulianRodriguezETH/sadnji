@@ -18,8 +18,11 @@ The button next to the message changes who leads: Claude, Codex, or **Side by si
 
 Drop or paste a picture or a file and you see it right there; click to see it big. Both get a copy, so your original stays as it was. In a terminal with Claude alone, point at `[Image #3]` and the picture comes up.
 
-- **One working copy.** They take turns on the same copy of your project, so they never step on each other. Your folder does not change while they work.
-- **Nothing is lost.** Every turn is a commit on a branch called `sadnji/together-…`. **Save to my folder** merges it into your current branch.
+- **Your folder is where things get built.** They work in the project itself, taking turns, so you see every change as it happens. What you had half done gets a commit of its own first, and every turn after that is a commit too.
+- **Undo** takes back everything the last message did, and never what you changed after it.
+- **Upload to GitHub** shows up when the folder has something GitHub does not. Your tests run first, and if [Gitleaks](https://github.com/gitleaks/gitleaks) is installed it looks for keys. If something fails it asks before going on. It never forces a push. If the project is not on GitHub yet, it makes a private repository with GitHub's own program, `gh`.
+- **In a copy.** The button next to the message switches to working in a copy on a branch called `sadnji/together-…`. Nothing reaches your folder until you press **Save to my folder**. The mixer and the queue always work like this.
+- Secrets such as `.env` and key files are left out of every commit, unless they were already in the project's history.
 - **Any account.** Click **Claude** or **Codex** to choose which login it uses. The app finds the ones on this computer (`~/.claude`, `~/.claude-work`, `~/.codex-b`…), and you can add another and sign in. It reads the account name, never the keys.
 - **Any model.** The same menu chooses the model: Fable, Opus, Sonnet or Haiku for Claude, always the newest of each, and for Codex the list it gives for your account. You can also write another name. The choice is used in the terminal, the mixer and the queue, and is remembered.
 - **Nothing is sent twice.** Each one gets only what it has not seen yet. A message to both costs tokens on both accounts.
@@ -116,12 +119,12 @@ Drag the cables to change who does what. The sentence at the top always says wha
 
 ## Your files stay yours
 
-- Every agent works in its own git worktree. Your folder is not touched.
-- Keeping a result makes a branch. Merging it is up to you.
+- In the shared terminal they work in your folder, or in a copy if you prefer. In the mixer and the queue every agent works in its own git worktree, and your folder is not touched.
+- The app never deletes a project. It only deletes the copies it made, and it checks which is which before it does.
 - Reviewers get read access only. The app never turns off either CLI's own permissions or sandbox.
 - A folder without git works too: one press gives it a first commit, and nothing but `.git` is added to it. Secrets such as `.env` and files over 50 MB are left out.
 - An agent that goes silent does not hold everything up. If it hangs before doing any work it is started once more, and if it hangs later it is stopped and the app says so.
-- It uses the CLIs you already have, signed in the way you already are. It never sees your keys and has no server. The one request it makes by itself is to GitHub, for the star counts in the dashboard, at most every ten minutes and only while it is open. Semgrep downloads its rules from its own registry.
+- It uses the CLIs you already have, signed in the way you already are. It never sees your keys and has no server. It uploads only when you press the button. The one request it makes by itself is to GitHub, for the star counts in the dashboard, at most every ten minutes and only while it is open. Semgrep downloads its rules from its own registry.
 
 Some limits to know about. Tests run on your machine with your permissions, on code an agent wrote. A mix is only as good as its tests: passing means no test failed, not that nothing is wrong. To run tests, the app copies `node_modules`, `.venv` or `vendor` from your folder into a temporary one, except on Windows, where the test command has to install them. And the agents start from your last commit, so uncommitted work is not included.
 

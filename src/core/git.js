@@ -1,6 +1,6 @@
 import { execFile } from 'node:child_process';
 import { realpathSync } from 'node:fs';
-import { appendFile, mkdir, readdir, realpath, rm, stat } from 'node:fs/promises';
+import { appendFile, mkdir, readdir, readFile, realpath, rm, stat } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 
@@ -42,13 +42,20 @@ async function survey(root) {
   await walk(root); return { files, heavy };
 }
 
+/** Keeps secrets and what installs again by itself out of every commit made here. It is a note for this computer, not a change in the project. */
+export async function leaveOut(root, heavy = []) {
+  const file = path.resolve(root, (await git(root, 'rev-parse', '--git-path', 'info/exclude')).trim()); const mark = '# left out by sadnji'; const had = await readFile(file, 'utf8').catch(() => ''); if (had.includes(mark)) return;
+  await mkdir(path.dirname(file), { recursive: true }); await appendFile(file, `\n${mark}\n${[...SKIP, ...heavy.map((f) => `/${f.replace(/[\\*?[\]!# ]/g, '\\$&')}`)].join('\n')}\n`);
+}
+
+/** Who signs the commits, when this computer has no name for git yet. */
+export const signer = async (root) => ((await git(root, 'config', 'user.email').catch(() => '')).trim() ? [] : ['-c', 'user.name=sadnji', '-c', 'user.email=sadnji@localhost']);
+
 /** Gives a folder its first commit, so agents have a point to start from and to go back to. Adds nothing to the folder itself but .git. */
 export async function begin(dir) {
   const root = await realpath(dir); if (wide(root)) throw new Error(WIDE); const { files, heavy } = await survey(root); if (files > 50_000) throw new Error('That folder has more than 50,000 files. Choose the folder of one project.');
-  await git(root, 'init', '-q', ...(await stat(path.join(root, '.git')).then(() => [], () => ['-b', 'main']))); const out = (await git(root, 'rev-parse', '--git-path', 'info/exclude')).trim(); await mkdir(path.dirname(path.resolve(root, out)), { recursive: true });
-  await appendFile(path.resolve(root, out), `\n# left out by sadnji\n${[...SKIP, ...heavy.map((f) => `/${f.replace(/[\\*?[\]!# ]/g, '\\$&')}`)].join('\n')}\n`);
-  const who = await git(root, 'config', 'user.email').then((x) => x.trim(), () => ''); const me = who ? [] : ['-c', 'user.name=sadnji', '-c', 'user.email=sadnji@localhost'];
-  await git(root, 'add', '-A'); await git(root, ...me, 'commit', '-q', '--allow-empty', '--no-verify', '-m', 'First commit'); return { files, heavy };
+  await git(root, 'init', '-q', ...(await stat(path.join(root, '.git')).then(() => [], () => ['-b', 'main']))); await leaveOut(root, heavy);
+  await git(root, 'add', '-A'); await git(root, ...await signer(root), 'commit', '-q', '--allow-empty', '--no-verify', '-m', 'First commit'); return { files, heavy };
 }
 
 /** An isolated copy of the repo. The user's own folder is never touched. */
@@ -82,6 +89,8 @@ export async function keep(root, dir, head, branch, message) {
 }
 
 export async function removeTree(root, dir) {
+  // Only copies are ever deleted. A copy has a .git file that points to the project; a real project has a .git folder.
+  const real = async (p) => realpath(p).catch(() => path.resolve(p)); if (await real(dir) === await real(root) || (await stat(path.join(dir, '.git')).catch(() => null))?.isDirectory()) throw new Error('That is a project, not a copy. It was not deleted.');
   try { await git(root, 'worktree', 'remove', '--force', dir); } catch {
     await rm(dir, { recursive: true, force: true });
     await git(root, 'worktree', 'prune').catch(() => {});

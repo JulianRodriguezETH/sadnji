@@ -15,12 +15,21 @@ const OUT = /not (logged|signed) in|\/login|codex login|invalid api key|\b401\b|
 const OTHER = { claude: 'codex', codex: 'claude' };
 
 export class Duo extends Run {
-  constructor(o) { super({ ...o, prompt: '', cables: [] }); this.log = []; this.seen = { claude: 0, codex: 0 }; this.links = []; this.here = o.here ?? { claude: true, codex: true }; }
+  constructor(o) { super({ ...o, prompt: '', cables: [] }); this.log = []; this.seen = { claude: 0, codex: 0 }; this.links = []; this.here = o.here ?? { claude: true, codex: true }; this.direct = !!o.direct; this.steps = []; }
   get branch() { return `sadnji/together-${this.id}`; }
-  get dir() { return this.trees.duo; }
+  get dir() { return this.direct ? this.repo?.root : this.trees.duo; }
+  where() { return this.dir; }
+
+  /** In the user's own folder: whatever they had half done gets a commit of its own first, so undoing never takes it away. */
+  async settle1() {
+    const r = await G.inspect(this.project); if (!r.ok) throw new Error(r.error); if (r.branch === 'HEAD') throw new Error('This project is not on a branch right now. Switch to one first.'); if (/^(UU|AA|DD|AU|UA|DU|UD) /m.test(await G.git(r.root, 'status', '--porcelain'))) throw new Error('There is a merge half done in this project. Finish it first.');
+    this.repo = r; this.tip = r.head; await G.leaveOut(r.root); const d = await G.diff(r.root, r.head); if (d.files.length) { await this.commit('What was there before'); this.say({ type: 'note', text: `You had ${d.files.length} unsaved ${d.files.length === 1 ? 'file' : 'files'}. ${d.files.length === 1 ? 'It has' : 'They have'} a commit of ${d.files.length === 1 ? 'its' : 'their'} own now, so nothing of yours gets mixed in.` }); }
+    this.from = this.tip;
+  }
 
   /** The shared copy is made on the first message, so opening the app touches nothing. */
   ready() {
+    if (this.direct) return this.settle1();
     return (this.opening ??= (async () => {
       const r = await G.inspect(this.project); if (!r.ok) throw new Error(r.error); this.repo = r; this.tip = r.head; const dir = path.join(this.treeRoot, `${this.id}-duo`); await G.addTree(r.root, r.head, dir); this.trees.duo = dir;
       await G.git(dir, 'switch', '-c', this.branch); await borrow(r.root, dir); if (r.dirty) this.say({ type: 'note', text: `They start from your last commit. ${r.dirty} unsaved ${r.dirty === 1 ? 'change is' : 'changes are'} not included.` });
@@ -67,14 +76,14 @@ export class Duo extends Run {
         const { d, pass } = state === 'taken' ? await look() : { d: await G.diff(this.dir, from), pass: null }; tell(i, 'done', { by: state === 'taken' ? boss : worker, files: d.files, add: d.add, del: d.del, rounds, pass });
       }
       const all = await G.diff(this.dir, start); this.log.push({ who: boss, text: end, diff: '' }); this.say({ type: 'turn', agent: boss, text: end, files: all.files, add: all.add, del: all.del }); this.seen[boss] = this.seen[worker] = this.log.length;
-    } catch (e) { await this.save(e.agent ?? boss, this.about).catch(() => {}); if (!this.stopped) { trouble = e; this.say({ type: 'trouble', agent: e.agent ?? boss, text: e.message, out: OUT.test(e.message) }); } } finally { this.going = false; this.say({ type: 'idle', stopped: this.stopped, branch: this.tip !== this.repo?.head ? this.branch : null }); }
+    } catch (e) { await this.save(e.agent ?? boss, this.about).catch(() => {}); if (!this.stopped) { trouble = e; this.say({ type: 'trouble', agent: e.agent ?? boss, text: e.message, out: OUT.test(e.message) }); } } finally { this.done(); }
     if (trouble) throw new Error('Nobody could answer.');
   }
 
   /** The same message again for the one who could not answer, for example after signing in. */
   async again(agent) {
     if (this.going) throw new Error('They are still working.'); if (!OTHER[agent] || !this.here[agent]) throw new Error('Bad input'); const last = this.log.findLastIndex((n) => n.who === 'user'); if (last < 0 || this.seen[agent] > last) throw new Error('There is nothing left to answer.');
-    this.going = true; this.stopped = false; if (this.how?.lead === agent && this.here[OTHER[agent]]) return this.led(agent, OTHER[agent], this.how.cmd); await this.turns([agent], this.log.slice(last).some((n) => n.who === OTHER[agent]));
+    this.going = true; this.stopped = false; if (this.how?.lead === agent && this.here[OTHER[agent]]) { if (this.direct) await this.settle1(); return this.led(agent, OTHER[agent], this.how.cmd); } if (this.direct) await this.settle1(); await this.turns([agent], this.log.slice(last).some((n) => n.who === OTHER[agent]));
   }
 
   async turns(team, late) {
@@ -88,13 +97,24 @@ export class Duo extends Run {
           this.log.push({ who: agent, text: r.text, diff: d ? slim(d.text).text : '' }); this.say({ type: 'turn', agent, text: r.text, files: d?.files ?? [], add: d?.add ?? 0, del: d?.del ?? 0 });
         } catch (e) { await this.save(agent, this.about).catch(() => {}); if (this.stopped) break; errors.push(e.message); this.say({ type: 'trouble', agent, text: e.message, out: OUT.test(e.message) }); }
       }
-    } finally { this.going = false; this.say({ type: 'idle', stopped: this.stopped, branch: this.tip !== this.repo?.head ? this.branch : null }); }
+    } finally { this.done(); }
     if (errors.length === team.length) throw new Error('Nobody could answer.');
   }
 
+  done() { this.going = false; if (this.direct && this.from && this.tip !== this.from) this.steps.push({ from: this.from, to: this.tip }); this.from = this.tip; this.say({ type: 'idle', stopped: this.stopped, undo: this.steps.length, branch: !this.direct && this.tip !== this.repo?.head ? this.branch : null }); }
+
   async save(who, text) {
     const d = await G.diff(this.dir, this.tip); if (!d.files.length) return null;
-    await G.git(this.dir, 'commit', '-m', `${NAMES[who] ?? who}: ${text.split('\n')[0].slice(0, 60)}`); this.tip = (await G.git(this.dir, 'rev-parse', 'HEAD')).trim(); return d;
+    await this.commit(`${NAMES[who] ?? who}: ${text.split('\n')[0].slice(0, 60)}`); return d;
+  }
+  async commit(message) { await G.git(this.dir, ...await G.signer(this.dir), 'commit', '-m', message); this.tip = (await G.git(this.dir, 'rev-parse', 'HEAD')).trim(); }
+
+  /** Takes back everything the last message did. What is on GitHub already is taken back with a new commit instead. */
+  async undo() {
+    if (this.going) throw new Error('They are still working.'); const s = this.steps.at(-1); if (!s) throw new Error('There is nothing to undo.'); const root = this.repo.root; const head = (await G.git(root, 'rev-parse', 'HEAD')).trim(); if (head !== s.to) throw new Error('The project has changed since then. Ask them to take it back.');
+    const out = (await G.git(root, 'branch', '-r', '--contains', s.to).catch(() => '')).trim();
+    try { if (out) await G.git(root, ...await G.signer(root), 'revert', '--no-edit', `${s.from}..${s.to}`); else await G.git(root, 'reset', '--keep', s.from); } catch { if (out) await G.git(root, 'revert', '--abort').catch(() => {}); throw new Error('You changed the same files after that, so it was left as it is.'); }
+    this.steps.pop(); this.tip = (await G.git(root, 'rev-parse', 'HEAD')).trim(); this.log.push({ who: 'undo' }); return { left: this.steps.length };
   }
 
   /** Both know about it from the next message on. */
@@ -102,7 +122,7 @@ export class Duo extends Run {
 
   /** Puts their work in the user's folder, only when asked. */
   async merge() {
-    if (this.going) throw new Error('They are still working.'); if (!this.repo || this.tip === this.repo.head) throw new Error('There is nothing new to save.');
+    if (this.direct) return; if (this.going) throw new Error('They are still working.'); if (!this.repo || this.tip === this.repo.head) throw new Error('There is nothing new to save.');
     try { await G.git(this.repo.root, 'merge', '--no-edit', this.branch); } catch (e) { await G.git(this.repo.root, 'merge', '--abort').catch(() => {}); throw new Error(`Git could not combine it with your folder: ${e.message.split('\n')[0]} The work is safe on ${this.branch}.`); }
     this.repo.head = this.tip;
   }
@@ -110,5 +130,5 @@ export class Duo extends Run {
   /** A commit hook may have refused a turn. Closing must not lose that work, so it is written down anyway. */
   async rescue() { const d = await G.diff(this.dir, this.tip); if (!d.files.length) return; const c = (await G.git(this.dir, 'commit-tree', await G.writeTree(this.dir), '-p', this.tip, '-m', 'Unsaved work from the shared terminal')).trim(); await G.git(this.dir, 'update-ref', `refs/heads/${this.branch}`, c); this.tip = c; }
 
-  async close() { this.stop(); while (this.going) await new Promise((r) => { setTimeout(r, 50); }); if (!this.trees.duo) return; await this.rescue().catch(() => {}); const empty = this.tip === this.repo.head; await this.cleanup(); if (empty) await G.git(this.repo.root, 'branch', '-D', this.branch).catch(() => {}); }
+  async close() { this.stop(); while (this.going) await new Promise((r) => { setTimeout(r, 50); }); if (this.direct || !this.trees.duo) return; await this.rescue().catch(() => {}); const empty = this.tip === this.repo.head; await this.cleanup(); if (empty) await G.git(this.repo.root, 'branch', '-D', this.branch).catch(() => {}); }
 }
