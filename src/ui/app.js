@@ -416,7 +416,7 @@ function hello() {
   pairs();
   if (S.fresh) { // a folder with no history: one press and it has a starting point
     talk.innerHTML = ''; const r = line('hi', `${esc(S.fresh)} has no history yet. It needs a starting point, so you can always go back. Your files stay where they are.<br><button class="key">Start it here</button> <button class="key soft">Not now</button>`); const [yes, no] = $$('button', r); no.onclick = () => { S.fresh = null; hello(); };
-    yes.onclick = async () => { yes.disabled = no.disabled = true; try { const p = await api.beginProject(); S.fresh = null; reset(); setProject(p); hello(); fx('plug'); if (p.heavy.length) toast(`Too big for the history, so they will not see it: ${esc(p.heavy.slice(0, 3).join(', '))}${p.heavy.length > 3 ? ' and more' : ''}.`, 9000); askBox.focus({ preventScroll: true }); } catch (e) { toast(esc(clean(e)), 9000); yes.disabled = no.disabled = false; } }; return;
+    yes.onclick = async () => { yes.disabled = no.disabled = true; try { const p = await api.beginProject(); S.fresh = null; reset(); setProject(p); move(); hello(); fx('plug'); if (p.heavy.length) toast(`Too big for the history, so they will not see it: ${esc(p.heavy.slice(0, 3).join(', '))}${p.heavy.length > 3 ? ' and more' : ''}.`, 9000); askBox.focus({ preventScroll: true }); } catch (e) { toast(esc(clean(e)), 9000); yes.disabled = no.disabled = false; } }; return;
   }
   if (talk.childElementCount && !$('.hi', talk)) return; talk.innerHTML = ''; const gone = ['claude', 'codex'].filter((a) => S.agents && !S.agents[a].found && !api.web);
   line('hi', api.web || S.project ? `Both are here${S.project ? `, in ${esc(nameOf(S.project.root))}` : ''}. ${ways2()} ${ways3()} Start with @claude or @codex to talk to one.` : 'Choose the project they will work on.<br><button class="key" id="where">Open a folder</button>'); for (const g of gone) { const r = line('hi bad', `${NAMES[g]} is not installed on this computer.<br><button class="key">Install it</button><span class="step"></span>`); $('button', r).onclick = (e) => fetchAgent(g, r, e.currentTarget); }
@@ -494,12 +494,13 @@ async function openTerm(kind, resume, extra = {}) {
   if (!api.web && !S.project && !resume && !['tool', 'claude', 'codex'].includes(kind)) { toast('Open a folder first.'); return; }
   const t = new Terminal({ fontFamily: 'JBMono, Menlo, monospace', fontSize: 13, fontWeight: 400, lineHeight: 1.25, allowTransparency: true, cursorBlink: true, theme: { ...INK[kind === 'codex' ? 'codex' : 'claude'], background: '#00000000', cyan: '#5ec8ff', blue: '#7aa2ff', red: '#ff5a4d', cursorAccent: '#000000' } });
   const fit = new FitAddon(); t.loadAddon(fit); const el = document.createElement('section'); el.className = `term glass in-up${kind === 'codex' ? ' by-codex' : ''}`;
-  el.innerHTML = `<header><span>${esc(resume?.title || (NAMES[kind] ?? (kind === 'shell' ? 'Shell' : kind === 'tool' ? SHELF.find((t) => t.id === extra.tool).name : 'Shannon')))}</span>${['claude', 'codex'].includes(kind) ? `<small class="at"></small>${resume ? '' : '<span class="links"></span>'}` : ''}<button class="x" aria-label="Close terminal">×</button></header><div class="screen"></div><div class="tray" hidden></div><i class="grip"></i>`; field.append(el);
+  el.innerHTML = `<header><span>${esc(resume?.title || (NAMES[kind] ?? (kind === 'shell' ? 'Shell' : kind === 'tool' ? SHELF.find((t) => t.id === extra.tool).name : 'Shannon')))}</span>${['claude', 'codex'].includes(kind) ? `<button class="at" title="Bring it to the folder on screen"></button>${resume ? '' : '<span class="links"></span>'}` : ''}<button class="x" aria-label="Close terminal">×</button></header><div class="screen"></div><div class="tray" hidden></div><i class="grip"></i>`; field.append(el);
   const k = terms.size; const W = Math.min(640, field.clientWidth - 24); Object.assign(el.style, { left: `${Math.max(12, Math.min(30 + k * 54, field.clientWidth - W - 12))}px`, top: `${8 + k * 46}px`, width: `${W}px`, height: `${Math.max(200, Math.min(410, field.clientHeight - 130 - k * 20))}px`, zIndex: ++z });
   glass(el); t.open($('.screen', el)); fit.fit(); let id;
   try { id = await api.termOpen({ kind, cols: t.cols, rows: t.rows, resume: resume?.id, ...extra }); } catch (e) { el.remove(); toast(esc(clean(e))); return; }
   const T = { t, fit, el, kind, files: [] }; terms.set(id, T); shown(T); chips(); t.onData((d) => { api.termWrite(id, d); if (d === '\r') $$('.chip.next', el).forEach((c) => c.classList.remove('next')); }); // big while you write about it, small once it is sent
   t.onResize(({ cols, rows }) => api.termResize(id, cols, rows)); new ResizeObserver(() => el.offsetWidth && fit.fit()).observe($('.screen', el)); t.focus(); fx('click'); tidy(); band();
+  const at = $('.at', el); if (at) at.onclick = () => bring(id);
   $('.x', el).onclick = () => { api.termClose(id); t.dispose(); el.remove(); terms.delete(id); tidy(); band(); }; el.addEventListener('pointerdown', () => { el.style.zIndex = ++z; });
   const hold = (h, f) => { h.onpointerdown = (e) => { if (e.target.closest('button')) return; e.preventDefault(); h.setPointerCapture(e.pointerId); const o = [e.clientX, e.clientY, el.offsetLeft, el.offsetTop, el.offsetWidth, el.offsetHeight]; h.onpointermove = (m) => { f(m.clientX - o[0], m.clientY - o[1], o); hang(el); }; h.onpointerup = h.onpointercancel = () => { h.onpointermove = null; t.focus(); }; }; };
   hold($('header', el), (x, y, o) => { el.style.left = `${Math.max(90 - o[4], Math.min(field.clientWidth - 90, o[2] + x))}px`; el.style.top = `${Math.max(0, Math.min(field.clientHeight - 44, o[3] + y))}px`; });
@@ -523,7 +524,7 @@ function tidy() {
 $('#tidy').onclick = tidy;
 function band() { const n = { claude: 0, codex: 0, shell: 0, shannon: 0, tool: 0 }; for (const t of terms.values()) n[t.kind.split('-')[0]]++; fig.want = [S.duo.busy === 'claude' ? 1 : n.claude ? 0.5 : 0.15, S.duo.busy === 'codex' ? 1 : n.codex ? 0.5 : 0.15, 0]; const [a, b] = $$('.band span'); a.textContent = Object.entries(n).filter((x) => x[1]).map(([k, v]) => `${k} ${v}`).join('  ') || (S.duo.busy ? `${S.duo.busy} working` : 'ready'); b.textContent = `wind ${Math.round(Math.min(1, fig.wind ?? 0) * 100)}%`; }
 setInterval(() => S.view === 'terms' && band(), 400);
-api.onTerm((e) => { if (e.data) fig.stir(Math.min(0.3, 0.03 + e.data.length / 3000)); const T = terms.get(e.id); if (!T) { if (e.data) setTimeout(() => terms.get(e.id)?.t.write(e.data), 80); } else if (e.exit) { T.t.write('\r\n\x1b[90mClosed\x1b[0m'); T.el.classList.add('off'); } else T.t.write(e.data); });
+api.onTerm((e) => { if (e.data && terms.has(e.id)) terms.get(e.id).heard = Date.now(); if (e.data) fig.stir(Math.min(0.3, 0.03 + e.data.length / 3000)); const T = terms.get(e.id); if (!T) { if (e.data) setTimeout(() => terms.get(e.id)?.t.write(e.data), 80); } else if (e.exit) { T.t.write('\r\n\x1b[90mClosed\x1b[0m'); T.el.classList.add('off'); } else T.t.write(e.data); });
 
 // ---------- dashboard ----------
 // What is going on in your project, and the best of GitHub one click away from it.
@@ -638,8 +639,19 @@ api.onProject((e) => {
   const key = `links:${e.project.root}`; let l = []; try { l = JSON.parse(store.get(key, '[]')); } catch { /* none */ } store.set(key, JSON.stringify([...new Set([...l, ...e.links])])); // what was linked comes along
   S.fresh = null; reset(); setProject(e.project); if (S.view === 'terms') tidy(); toast(`Now in ${esc(nameOf(e.project.root))}, where ${NAMES[e.agent]} is working.`, 6000);
 });
+// You changed the folder: the windows come too. One where nothing was said opens again there, and Claude moves with its conversation
+const resting = (T) => { const b = T.t.buffer.active; let s = ''; for (let y = b.baseY; y < b.baseY + T.t.rows; y++) s += `${b.getLine(y)?.translateToString(true) ?? ''}\n`; return Date.now() - (T.heard ?? 0) > 900 && s.includes('❯') && !/esc to (interrupt|cancel|exit)|enter to confirm/i.test(s); };
+async function bring(id, quiet) {
+  const T = terms.get(id); const x = (await api.termAway().catch(() => [])).find((y) => y.id === id); if (!T || !x || !S.project) return; const here = nameOf(S.project.root);
+  if (!x.used && !x.draft) { await openTerm(x.kind); $('.x', T.el).click(); return; }
+  if (x.kind !== 'claude') { if (!quiet) toast(`${x.kind === 'codex' ? 'Codex' : 'This window'} cannot move what is open in it. Open another one for ${esc(here)}.`, 6000); return; }
+  for (let i = 0; i < 8 && !resting(T); i++) await new Promise((r) => { setTimeout(r, 400); });
+  if (x.draft || !resting(T)) { const s = $('.at', T.el); if (s && !s.textContent) s.textContent = `in ${x.at}`; toast(x.draft ? `Claude is still in ${esc(x.at)}, because you have something written there. Send it or clear it, then press "in ${esc(x.at)}".` : `Claude is busy in ${esc(x.at)}. When it finishes, press "in ${esc(x.at)}" on its window and it comes here.`, 9000); return; }
+  api.termWrite(id, `\x1b[200~/cd ${S.project.root}\x1b[201~`); setTimeout(() => { api.termWrite(id, '\r'); T.t.focus(); }, 500);
+}
+async function move() { for (const x of await api.termAway().catch(() => [])) if (terms.has(x.id)) await bring(x.id, true); }
 api.onWhere((e) => { const T = terms.get(e.id); if (T) { const s = $('.at', T.el); if (s) s.textContent = e.name ? `in ${e.name}` : ''; } });
-$('#pick').onclick = async () => { if (S.run) return; if (S.lanes && !demo()) { toast('Keep or discard the result first.'); look(); return; } try { const p = await api.pickProject(); if (p?.fresh) { S.fresh = p.fresh; go('terms'); hello(); } else if (p) { S.fresh = null; reset(); setProject(p); } } catch (e) { toast(esc(clean(e))); } };
+$('#pick').onclick = async () => { if (S.run) return; if (S.lanes && !demo()) { toast('Keep or discard the result first.'); look(); return; } try { const p = await api.pickProject(); if (p?.fresh) { S.fresh = p.fresh; go('terms'); hello(); } else if (p) { S.fresh = null; reset(); setProject(p); move(); } } catch (e) { toast(esc(clean(e))); } };
 
 const later = queueView({ api, $, $$, esc, clean, toast, speak, fx, kilo, store, getCmd: () => cmd.value, setCmd: keepCmd, has: () => api.web || !!S.project, saved: () => fig.burst() });
 api.onRun(onRun); reset(); showTest(S.cables.some((x) => x.includes('test'))); ropes.set(S.cables); refresh();

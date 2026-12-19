@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { appendFileSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { appendFileSync, mkdirSync, mkdtempSync, realpathSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { Where, placesIn, projectOf } from '../src/core/where.js';
@@ -22,6 +22,10 @@ test('it follows Claude to the folder where it works', async () => {
   const l = line('Edit', { file_path: path.join(seven, 'src/ñ.js') }); appendFileSync(f, l + l.slice(0, 60)); assert.equal(await w.look(), rings, 'one change could be a visit'); appendFileSync(f, l.slice(60)); assert.equal(await w.look(), seven); assert.equal(await w.look(), seven);
   for (let i = 0; i < 4; i++) { appendFileSync(f, line('Bash', { command: `cd ${tunnels} && ls` })); await w.look(); appendFileSync(f, line('Edit', { file_path: path.join(seven, 'b') })); assert.equal(await w.look(), seven, 'two at a time: it stays'); }
   for (let i = 0; i < 6; i++) appendFileSync(f, line('Bash', { command: 'npm test' }, tunnels)); assert.equal(await w.look(), tunnels); appendFileSync(path.join(dir, 'after-clear.jsonl'), line('Edit', { file_path: path.join(seven, 'b') }).repeat(6)); await new Promise((r) => setTimeout(r, 20)); assert.equal(await w.look(), seven, 'a new conversation in the same terminal'); rmSync(path.join(home, 'Documents/Seventy Seven'), { recursive: true }); assert.equal(await w.look(), null, 'the folder is gone');
+});
+test('/cd takes Claude and its log to another folder', async () => {
+  mkdirSync(at('Documents/Seventy Seven/.git'), { recursive: true }); const slug = (d) => at('.claude/projects', d.replace(/[^a-zA-Z0-9]/g, '-')); mkdirSync(slug(tunnels), { recursive: true }); const w = new Where({ agent: 'claude', cwd: rings, config: at('.claude'), id: 'cd-1', home }); w.root = rings; w.others = (n) => !n.startsWith('cd-');
+  const a = path.join(slug(rings), 'cd-1.jsonl'); writeFileSync(a, line('Bash', { command: 'ls' }).repeat(5)); assert.equal(await w.look(), rings); const b = path.join(slug(tunnels), 'cd-1.jsonl'); renameSync(a, b); appendFileSync(b, `${JSON.stringify({ type: 'user', cwd: tunnels, message: { content: 'hi' } })}\n`); assert.equal(await w.look(), tunnels); assert.equal(w.at.cwd, tunnels); assert.equal(await w.look(), tunnels);
 });
 test('and Codex', async () => {
   const d = new Date(); const dir = at('.codex/sessions', String(d.getFullYear()), String(d.getMonth() + 1).padStart(2, '0'), String(d.getDate()).padStart(2, '0')); mkdirSync(dir, { recursive: true }); const w = new Where({ agent: 'codex', cwd: rings, config: at('.codex'), home }); w.root = rings; const o = (x) => `${JSON.stringify(x)}\n`;

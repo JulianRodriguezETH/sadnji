@@ -268,16 +268,19 @@ handle('term:open', async ({ kind, cols, rows, resume, target, mine: own, tool }
   }
   const size = (n, d) => Math.max(2, Math.min(500, Math.floor(n) || d));
   const t = pty.spawn(bin, args, { name: 'xterm-256color', cwd, env: its, cols: size(cols, 80), rows: size(rows, 24) });
-  const id = `t${t.pid}`; terms.set(id, t); if (place1) { places.set(id, place1); front = id; }
+  const id = `t${t.pid}`; terms.set(id, t); opened.set(id, { kind, cwd, used: !!resume || typed !== '', draft: '' }); if (place1) { places.set(id, place1); front = id; }
   let wait = !!typed; // the command is typed but not started: pressing Enter is the user's part
   t.onData((data) => { send('term', { id, data }); if (wait) { wait = false; setTimeout(() => { if (terms.has(id)) t.write(typed); }, 700); } });
-  t.onExit(() => { terms.delete(id); places.delete(id); send('term', { id, exit: true }); });
+  t.onExit(() => { terms.delete(id); opened.delete(id); places.delete(id); send('term', { id, exit: true }); });
   return id;
 });
+// What each terminal is for and whether something was said in it, so a folder change knows which ones to bring along
+const opened = new Map();
+handle('term:away', () => (!project ? [] : [...opened].filter(([, o]) => ['claude', 'codex', 'shell'].includes(o.kind)).map(([id, o]) => { const p = places.get(id); const at = p ? projectOf(p.at.cwd) ?? p.at.cwd : o.cwd; return { id, kind: o.kind, used: o.used, draft: !!o.draft.trim(), at }; }).filter((x) => x.at !== project.root && !(existsSync(x.at) && realpathSync(x.at) === realpathSync(project.root))).map((x) => ({ ...x, at: path.basename(x.at) }))));
 // What the terminal answers by itself is not the user
-on('term:write', (id, d) => { if (places.has(id) && !/^\x1b(\[[\d;?>]*[cnRIO]|\]|P)/.test(d)) front = id; terms.get(id)?.write(str(d, 1 << 20)); });
+on('term:write', (id, d) => { if (typeof d === 'string' && !/^\x1b(\[[\d;?>]*[cnRIO]|\]|P)/.test(d)) { if (places.has(id)) front = id; const o = opened.get(id); if (o) { const t = d.replace(/\x1b\[20[01]~/g, ''); if (t === '\r') { if (o.draft.trim()) o.used = true; o.draft = ''; } else if (/^[\x03\x15]$/.test(t)) o.draft = ''; else if (t === '\x7f') o.draft = o.draft.slice(0, -1); else if (!/^\x1b/.test(t)) o.draft = (o.draft + t.replace(/[\x00-\x1f]/g, ' ')).slice(-500); } } terms.get(id)?.write(str(d, 1 << 20)); });
 on('term:resize', (id, c, r) => { try { terms.get(id)?.resize(Math.max(2, c | 0), Math.max(2, r | 0)); } catch { /* it just closed */ } });
-on('term:close', (id) => { terms.get(id)?.kill(); terms.delete(id); places.delete(id); });
+on('term:close', (id) => { terms.get(id)?.kill(); terms.delete(id); places.delete(id); opened.delete(id); });
 
 function open() {
   w = new BrowserWindow({

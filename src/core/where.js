@@ -34,18 +34,20 @@ export class Where {
   /** Its log. Starting a conversation over, with /clear, opens another file, so the newest of this terminal counts. */
   async find() {
     const day = (t) => { const d = new Date(t); return [String(d.getFullYear()), String(d.getMonth() + 1).padStart(2, '0'), String(d.getDate()).padStart(2, '0')]; };
-    const dirs = this.agent === 'claude' ? [path.join(this.config, 'projects', this.cwd.replace(/[^a-zA-Z0-9]/g, '-'))] : [...new Set([this.since, Date.now()].map((t) => path.join(this.config, 'sessions', ...day(t))))]; let best = null;
+    const all = path.join(this.config, 'projects'); const slug = (d) => path.join(all, d.replace(/[^a-zA-Z0-9]/g, '-'));
+    const dirs = this.agent === 'claude' ? [...new Set([slug(this.cwd), slug(this.at.cwd)])] : [...new Set([this.since, Date.now()].map((t) => path.join(this.config, 'sessions', ...day(t))))]; let best = null;
     for (const d of dirs) for (const n of await readdir(d).catch(() => [])) {
       if (!n.endsWith('.jsonl')) continue; const f = path.join(d, n); const s = await stat(f).catch(() => null); if (!s || s.mtimeMs < this.since - 1000) continue; const own = this.id && n.includes(this.id);
       if (!own && (s.birthtimeMs < this.since - 1000 || this.others?.(n) || !(await this.here(f)))) continue; if (!best || s.mtimeMs > best.t) best = { f, t: s.mtimeMs };
     }
+    if (this.agent === 'claude' && this.id && !(best && best.f.includes(this.id)) && this.file && !existsSync(this.file)) for (const d of await readdir(all).catch(() => [])) { const f = path.join(all, d, `${this.id}.jsonl`); const s = await stat(f).catch(() => null); if (s && (!best || s.mtimeMs > best.t)) best = { f, t: s.mtimeMs }; } // /cd takes the log along to the new folder
     return best?.f ?? null;
   }
   async here(f) { if (this.agent === 'claude') return true; const h = await open(f); try { const b = Buffer.alloc(65536); const { bytesRead } = await h.read(b, 0, b.length, 0); return b.toString('utf8', 0, bytesRead).includes(`"cwd":${JSON.stringify(this.cwd)}`); } finally { await h.close(); } }
   async look() {
-    const f = await this.find(); if (!f) { if (this.root && !existsSync(this.root)) this.root = null; return this.root; } if (f !== this.file) { this.file = f; this.rest = ''; const s = await stat(f); this.from = s.birthtimeMs < this.since - 1000 ? s.size : 0; } // what an old conversation did before does not count
+    const f = await this.find(); if (!f) { if (this.root && !existsSync(this.root)) this.root = null; return this.root; } if (f !== this.file) { const same = this.file && path.basename(f) === path.basename(this.file); this.file = f; if (!same) { this.rest = ''; const s = await stat(f); this.from = s.birthtimeMs < this.since - 1000 ? s.size : 0; } } // what an old conversation did before does not count
     const h = await open(f); let text = ''; try { const { size } = await h.stat(); if (size < this.from) this.from = 0; const n = Math.min(size - this.from, 8e6); if (n > 0) { const b = Buffer.alloc(n); const { bytesRead } = await h.read(b, 0, n, this.from); this.from += bytesRead; text = b.toString('latin1', 0, bytesRead); } } finally { await h.close(); }
-    const lines = (this.rest + text).split('\n'); this.rest = lines.pop(); for (const l of lines) { let m; try { m = JSON.parse(Buffer.from(l, 'latin1').toString('utf8')); } catch { continue; } if (m && typeof m === 'object') for (const ps of worked(m, this.at)) this.add(ps); }
+    const lines = (this.rest + text).split('\n'); this.rest = lines.pop(); for (const l of lines) { let m; try { m = JSON.parse(Buffer.from(l, 'latin1').toString('utf8')); } catch { continue; } if (!m || typeof m !== 'object') continue; const was = this.at.cwd; const did = worked(m, this.at); if (this.at.cwd !== was) { const to = projectOf(this.at.cwd, this.home); if (to && to !== projectOf(was, this.home)) { this.last = []; this.root = to; } } for (const ps of did) this.add(ps); }
     if (this.root && !existsSync(this.root)) this.root = null; return this.root;
   }
   add(paths) {
