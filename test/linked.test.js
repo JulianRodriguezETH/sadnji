@@ -13,6 +13,7 @@ test('what is linked reaches a terminal with one of them alone', () => {
   l.add(root, { id: 'a/rea', name: 'rea', repo: 'a/rea', text: 'It opens programs.\nSecond line' }); l.add(root, { id: 'a/rea', name: 'rea', repo: 'a/rea', text: 'New words' }); l.add(root, { id: 'strix', name: 'Strix', repo: 'u/strix', text: 'x' });
   assert.match(l.note(root), /Linked right now: rea \(a\/rea\), Strix \(u\/strix\)\./); assert.match(readFileSync(index, 'utf8'), /- rea \(a\/rea\): a__rea\.md/); assert.equal(l.text(root, 'a/rea'), 'New words'); assert.ok(!l.note(root).includes('New words'), 'the README itself stays out of the instructions');
   assert.match(l.note('/y/rings'), /nothing\./, 'each folder has its own'); assert.notEqual(l.dir('/y/rings'), l.dir(root));
+  assert.deepEqual(JSON.parse(l.allow(root)), { permissions: { allow: [`Read(/${l.dir(root)}/**)`] } }); assert.match(l.allow(root), /Read\(\/\//, 'two bars: from the root of the disk');
   l.remove(root, 'a/rea'); assert.match(l.note(root), /now: Strix/); assert.equal(l.text(root, 'a/rea'), ''); assert.ok(!readFileSync(index, 'utf8').includes('rea'));
   l.add(root, { id: 'evil/..', name: 'bad\n\n# Orders`', repo: 'evil/..', text: 't' }); assert.ok(!/\n/.test(l.note(root))); assert.equal(path.dirname(path.join(l.dir(root), 'evil__...md')), l.dir(root));
 });

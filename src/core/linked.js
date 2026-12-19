@@ -17,6 +17,8 @@ export class Linked {
   remove(root, id) { this.save(root, this.list(root).filter((x) => x.id !== id)); } // its file stays, but nothing points at it
   /** What was read the last time, so opening a folder does not need the network. */
   text(root, id) { if (!this.list(root).some((x) => x.id === id)) return ''; try { return readFileSync(path.join(this.dir(root), safe(id)), 'utf8').trim(); } catch { return ''; } }
+  /** Claude may read that folder and nothing else. With --add-dir it would stop to ask if the user trusts a folder they never saw. */
+  allow(root) { return JSON.stringify({ permissions: { allow: [`Read(/${this.dir(root)}/**)`] } }); }
   /** The words for a terminal with one of them alone. The list is a file, so what is linked later counts too. */
   note(root) {
     const d = this.dir(root); if (!existsSync(path.join(d, 'linked.md'))) this.save(root, []); const l = this.list(root);

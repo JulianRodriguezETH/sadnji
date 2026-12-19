@@ -237,7 +237,7 @@ handle('term:open', async ({ kind, cols, rows, resume, target, mine: own, tool }
   const typed = kind === 'tool' ? commandFor(str(tool, 40)) : ''; if (typed) line = ''; if (typed || kind === 'claude' || kind === 'codex') cwd ??= os.homedir(); // signing in needs no project
   if (!cwd) throw new Error('Open a folder first.');
   let extra = [];
-  if (tell) { extra = ['sh', kind === 'claude' ? tell : `developer_instructions=${JSON.stringify(tell)}`, linked.dir(cwd)]; line += kind === 'claude' ? ' --append-system-prompt "$1" --add-dir "$2"' : ' -c "$1"'; }
+  if (tell) { extra = ['sh', kind === 'claude' ? tell : `developer_instructions=${JSON.stringify(tell)}`, linked.allow(cwd)]; line += kind === 'claude' ? ' --append-system-prompt "$1" --settings "$2"' : ' -c "$1"'; }
   if (kind === 'shannon-setup') line = 'npx --yes @keygraph/shannon@latest setup';
   if (kind === 'shannon') { // it attacks for real: this computer only, and only with the owner's word
     if (own !== true) throw new Error('Confirm that the app is yours first.'); const url = ownTarget(str(target, 300));
