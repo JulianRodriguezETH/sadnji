@@ -83,21 +83,6 @@
       "hardenedRuntime": false,
       "artifactName": "sadnji-${version}-mac-${arch}.${ext}"
     },
-    "win": {
-      "target": [
-        "nsis"
-      ],
-      "icon": "build/icon.png",
-      "artifactName": "sadnji-${version}-windows-${arch}.${ext}"
-    },
-    "linux": {
-      "target": [
-        "AppImage"
-      ],
-      "category": "Development",
-      "icon": "build/icon.png",
-      "artifactName": "sadnji-${version}-linux-${arch}.${ext}"
-    },
     "dmg": {
       "title": "sadnji"
     }

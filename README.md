@@ -78,7 +78,7 @@ One list, best rated first: 28 open source projects for pentest, defense, agents
 - **Scan** and **Pentest my app** are already part of the app, see below.
 - **Search GitHub** finds any other public project, and you can link that too.
 
-On Windows, programs that need Homebrew have to be installed by hand. The skills installer checks public audits on skills.sh and sends the name of the skill there. Being on this list is not a review. Read a project before you run it, and only test apps you own or have permission to test.
+The skills installer checks public audits on skills.sh and sends the name of the skill there. Being on this list is not a review. Read a project before you run it, and only test apps you own or have permission to test.
 
 ## Security is the third judge
 
@@ -125,7 +125,7 @@ Drag the cables to change who does what. The sentence at the top always says wha
 - An agent that goes silent does not hold everything up. If it hangs before doing any work it is started once more, and if it hangs later it is stopped and the app says so.
 - It uses the CLIs you already have, signed in the way you already are. It never sees your keys and has no server. It uploads only when you press the button. The one request it makes by itself is to GitHub, for the star counts in the dashboard, at most every ten minutes and only while it is open. Semgrep downloads its rules from its own registry.
 
-Some limits to know about. Tests run on your machine with your permissions, on code an agent wrote. A mix is only as good as its tests: passing means no test failed, not that nothing is wrong. To run tests, the app copies `node_modules`, `.venv` or `vendor` from your folder into a temporary one, except on Windows, where the test command has to install them. And the agents start from your last commit, so uncommitted work is not included.
+Some limits to know about. Tests run on your machine with your permissions, on code an agent wrote. A mix is only as good as its tests: passing means no test failed, not that nothing is wrong. To run tests, the app copies `node_modules`, `.venv` or `vendor` from your folder into a temporary one. And the agents start from your last commit, so uncommitted work is not included.
 
 ## Built to spend fewer tokens
 
@@ -156,12 +156,10 @@ The hooded figure is drawn in letters by a small shader, and it is also a status
 |---|---|---|
 | Mac with Apple silicon | `mac-arm64.dmg` | Drag it to Applications and open it. It is signed by Aeis LLC and notarized by Apple. |
 | Mac with Intel | `mac-x64.dmg` | The same. |
-| Windows 10 or 11 | `windows-x64.exe` | If SmartScreen appears, press **More info**, then **Run anyway**. |
-| Linux | `linux-x86_64.AppImage` | Make it executable and open it. |
 
-GitHub builds the Windows and Linux files from the code in this repository. The Mac files are built from the same code on the author's Mac, to sign them. `SHA256SUMS.txt` lets you check them all. You also need [git](https://git-scm.com), and [Claude Code](https://code.claude.com/docs/en/setup) and [Codex](https://github.com/openai/codex) installed and signed in. The app can install both for you if you have [Node](https://nodejs.org).
+sadnji is for Mac only. The files are built from the code in this repository on the author's Mac, to sign them. `SHA256SUMS.txt` lets you check them. You also need [git](https://git-scm.com), and [Claude Code](https://code.claude.com/docs/en/setup) and [Codex](https://github.com/openai/codex) installed and signed in. The app can install both for you if you have [Node](https://nodejs.org).
 
-It was built and used on a Mac with Apple silicon. Every version is opened and checked automatically on Mac (Apple silicon), Windows and Linux, but it has had little real use outside the Mac, so please open an issue if something fails.
+It was built and is used on a Mac with Apple silicon, and every version is opened and checked there before it goes out. The Intel version has not been tried on a real one yet, so please open an issue if something fails.
 
 ### From the code
 

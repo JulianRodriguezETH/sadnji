@@ -77,7 +77,7 @@ Una sola lista, los mejor valorados primero: 28 proyectos de código abierto par
 - **Run it** abre una terminal con el comando escrito. Los ataques nunca arrancan solos, y los agentes tienen la instrucción de no lanzarlos: tú pulsas Enter.
 - **Search GitHub** encuentra cualquier otro proyecto público, y también lo puedes enlazar.
 
-En Windows, los programas que necesitan Homebrew se instalan a mano. El instalador de skills consulta las auditorías públicas de skills.sh y envía allí el nombre del skill. Estar en la lista no significa que alguien lo revisó: lee cada proyecto antes de correrlo, y prueba solo apps tuyas o con permiso.
+El instalador de skills consulta las auditorías públicas de skills.sh y envía allí el nombre del skill. Estar en la lista no significa que alguien lo revisó: lee cada proyecto antes de correrlo, y prueba solo apps tuyas o con permiso.
 
 ## La seguridad es el tercer juez
 
@@ -116,12 +116,10 @@ Ten en cuenta que las pruebas corren en tu equipo con tus permisos, sobre códig
 |---|---|---|
 | Mac con Apple silicon | `mac-arm64.dmg` | Arrástrala a Aplicaciones y ábrela. Está firmada por Aeis LLC y notarizada por Apple. |
 | Mac con Intel | `mac-x64.dmg` | Igual. |
-| Windows 10 u 11 | `windows-x64.exe` | Si aparece SmartScreen, pulsa **Más información** y **Ejecutar de todas formas**. |
-| Linux | `linux-x86_64.AppImage` | Dale permiso de ejecución y ábrela. |
 
-GitHub construye los archivos de Windows y Linux con el código de este repositorio. Los de Mac se construyen con el mismo código en el Mac del autor, para firmarlos. `SHA256SUMS.txt` sirve para comprobarlos todos. También necesitas [git](https://git-scm.com), y [Claude Code](https://code.claude.com/docs/en/setup) y [Codex](https://github.com/openai/codex) instalados y con la sesión iniciada. La app puede instalar los dos si tienes [Node](https://nodejs.org).
+sadnji es solo para Mac. Los archivos se construyen con el código de este repositorio en el Mac del autor, para firmarlos. `SHA256SUMS.txt` sirve para comprobarlos. También necesitas [git](https://git-scm.com), y [Claude Code](https://code.claude.com/docs/en/setup) y [Codex](https://github.com/openai/codex) instalados y con la sesión iniciada. La app puede instalar los dos si tienes [Node](https://nodejs.org).
 
-Se hizo y se usa en un Mac con Apple silicon. Cada versión se abre y se revisa sola en Mac (Apple silicon), Windows y Linux, pero fuera del Mac se ha usado poco: si algo falla, abre un issue.
+Se hizo y se usa en un Mac con Apple silicon, y cada versión se abre y se revisa ahí antes de salir. La de Intel todavía no se ha probado en uno real: si algo falla, abre un issue.
 
 ### Desde el código
 
