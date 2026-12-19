@@ -12,7 +12,7 @@ export class GitHub {
     const r = await this.get(`${API}${url}`, { headers: { accept, 'user-agent': 'sadnji' }, signal: AbortSignal.timeout(8000) }).catch(() => { throw new Error('Could not reach GitHub. Check your connection.'); });
     if (r.status === 403 || r.status === 429) throw new Error('GitHub asks to wait a while before more requests.'); if (r.status === 404) throw new Error('GitHub has no public project with that name.'); if (!r.ok) throw new Error('GitHub did not answer.'); return r;
   }
-  static small = (j) => ({ repo: j.full_name, name: j.name, does: String(j.description ?? '').slice(0, 160), stars: j.stargazers_count, license: j.license?.spdx_id === 'NOASSERTION' ? '' : j.license?.spdx_id ?? '', pushed: j.pushed_at, archived: !!j.archived });
+  static small = (j) => ({ repo: j.full_name, name: j.name, does: clip(plain(String(j.description ?? '')), 300), stars: j.stargazers_count, license: j.license?.spdx_id === 'NOASSERTION' ? '' : j.license?.spdx_id ?? '', pushed: j.pushed_at, archived: !!j.archived });
 
   /** Current numbers for the list, at most every ten minutes, plus the projects that are climbing. Keeps nine days of history for the weekly growth. */
   async refresh(repos, now = Date.now()) {
@@ -33,14 +33,37 @@ export class GitHub {
 
   async search(words) { const q = String(words).trim().slice(0, 80); if (!q) return []; const j = await (await this.ask(`/search/repositories?q=${encodeURIComponent(q)}&sort=stars&per_page=12`)).json(); return (j.items ?? []).map(GitHub.small); }
 
+  async raw(repo) { if (!REPO.test(repo)) throw new Error('Bad project name'); return (await this.ask(`/repos/${repo}/readme`, 'application/vnd.github.raw+json')).text(); }
   /** The README, without badges and markup, cut to what an agent needs to get started. */
-  async readme(repo) {
-    if (!REPO.test(repo)) throw new Error('Bad project name'); const t = await (await this.ask(`/repos/${repo}/readme`, 'application/vnd.github.raw+json')).text(); return trim(t);
-  }
+  async readme(repo) { return trim(await this.raw(repo)); }
 }
 export function trim(t, max = 6000) {
   t = t.replace(/<!--[\s\S]*?-->/g, '').replace(/\[!\[[^\]]*\]\([^)]*\)\]\([^)]*\)/g, '').replace(/!\[[^\]]*\]\([^)]*\)/g, '').replace(/<\/?[a-z][^>]*>/gi, '').replace(/[ \t]+$/gm, '').replace(/\n{3,}/g, '\n\n').trim();
   return t.length > max ? `${t.slice(0, max)}\n[README cut here]` : t;
 }
-/** The first real paragraph of a README: what the project says it is. */
-export const intro = (t) => (t.split(/\n\s*\n/).map((p) => p.replace(/\[([^\]]*)\]\([^)]*\)/g, '$1').replace(/[*_`>]/g, '').replace(/\s+/g, ' ').trim()).find((p) => p.length > 70 && !/^(#|[-+|=]|\d+\.|```|<)/.test(p)) ?? '').slice(0, 420);
+const ASIDE = /install|example|benchmark|roadmap|priorit|feature|module|quick ?start|getting started|usage|download|requirement|sponsor|news|what'?s new|update|changelog|release|contents|language|translat|licen[cs]e|contribut|star history|communit|support|credit|acknowledg|thanks|testimonial|badge|join|follow/i;
+const NOTICE = /^(\[!|\W*(benchmark|official channels|news|update|warning|important|caution|deprecated|sponsor|star |join |follow |read this|translations?|languages?|requires|requirements|prerequisites|install|installation|download|quick ?start|table of contents|community|contribut|trendshift|thanks|we are hiring|looking for|note\b|tip\b|v?\d+\.\d+))/i;
+const plain = (t) => t.replace(/&(middot|bull);/gi, '·').replace(/&nbsp;|&emsp;|&ensp;/gi, ' ').replace(/&amp;/gi, '&').replace(/&lt;/gi, '<').replace(/&gt;/gi, '>').replace(/&quot;/gi, '"').replace(/&#39;/g, "'").replace(/&mdash;/gi, '—').replace(/&ndash;/gi, '–').replace(/\\([^\w\s])/g, '$1').replace(/[*`]|(?<![\w/])_+|_+(?![\w/])/g, '').replace(/\p{Extended_Pictographic}|\p{Regional_Indicator}|\u200d|\ufe0f|:[a-z_]+:/gu, '').replace(/\s+/g, ' ').trim();
+/** Cut at the end of a sentence, or of a word when the first one is too long. */
+export const clip = (t, max = 420) => { if (t.length <= max) return t; const c = t.slice(0, max); const end = Math.max(...['. ', '! ', '? ', '。'].map((x) => c.lastIndexOf(x))); return end > max / 4 ? c.slice(0, end + 1) : `${c.slice(0, Math.max(c.lastIndexOf(' '), max - 30))}…`; };
+/** A row of links, a language menu, a command or an address: not a sentence about the project. */
+function menu(raw, text) {
+  const linked = [...raw.matchAll(/\[([^\]]*)\](?:\([^)]*\)|\[[^\]]*\])/g)].reduce((n, m) => n + plain(m[1]).length, 0); if (linked > text.length * 0.5) return true;
+  const parts = text.split(/\s*[|·•∙]\s*|\s+[/–—-]\s+/).filter(Boolean); if (parts.length > 3 && text.length / parts.length < 28) return true; if ((text.match(/\[[^\]]*\]/g) ?? []).length > 2) return true;
+  return /^(https?:|\$ |git |npm |npx |pip |brew |curl |docker |sh |bash |go |cargo )/i.test(text) || /https?:\/\/|[→↗]/.test(text);
+}
+/** What a README says the project is: its first real paragraph, past the badges, language menus, notices and install steps. */
+export function intro(t) {
+  t = t.replace(/\r/g, '').replace(/<!--[\s\S]*?-->/g, '').replace(/^[ \t]*(```|~~~)[\s\S]*?^[ \t]*\1.*$/gm, '\n\n').replace(/<(pre|table|details|style|picture|svg)\b[\s\S]*?<\/\1>/gi, '\n\n').replace(/<h([1-6])\b[^>]*>([\s\S]*?)<\/h\1>/gi, (_, n, x) => `\n\n# ${x.replace(/\s+/g, ' ')}\n\n`)
+    .replace(/<img\b[^>]*>/gi, '').replace(/!\[[^\]]*\](\([^)]*\)|\[[^\]]*\])/g, '').replace(/<a\b[^>]*>([\s\S]*?)<\/a>/gi, (_, x) => `[${x.replace(/<[^>]+>/g, '').replace(/[[\]]/g, '').trim()}](u)`).replace(/<\/(p|div|center|li|ul)>|<(p|div|center|li|ul)\b[^>]*>/gi, '\n\n').replace(/<br\s*\/?>/gi, '\n').replace(/<\/?[a-z][^>]*>/gi, '')
+    .replace(/\[\]\([^)]*\)/g, '').replace(/^(.+)\n[=-]{3,}[ \t]*$/gm, '\n# $1\n').replace(/^(#{1,6} .*)$/gm, '\n$1\n').replace(/^\[[^\]]+\]:.*$/gm, '');
+  let aside = false; let short = ''; let heads = 0; // what it is comes early or not at all
+  for (const b of t.split(/\n\s*\n/)) {
+    const raw = b.trim(); if (!raw) continue; if (/^#/.test(raw)) { aside = ASIDE.test(raw); if (++heads > 4) break; continue; }
+    const quote = /^>/.test(raw); const body = raw.replace(/^>[ \t]?/gm, '').trim(); if (/^([-+*] |\d+[.)] |\||=|---)/.test(body)) continue;
+    const text = plain(body.replace(/\[([^\]]*)\]\([^)]*\)/g, '$1').replace(/\[([^\]]+)\]\[[^\]]*\]/g, '$1')); if (NOTICE.test(text) || menu(body, text)) continue;
+    const wide = (text.match(/[\u3040-\u30ff\u3400-\u9fff\uac00-\ud7af]/g) ?? []).length; const words = (text.match(/\p{L}{2,}/gu) ?? []).length; if (aside || quote) continue;
+    if (wide > 24 || (text.length > 70 && words > 9)) return clip(/:$/.test(text) ? text.replace(/[^.!?]*:$/, '').trim() || text : text); if (!short && words > 4) short = text;
+  }
+  return short;
+}

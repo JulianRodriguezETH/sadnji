@@ -207,7 +207,7 @@ handle('duo:link', async (what, again) => {
   if (!t?.get?.skills && t?.plug !== 'scan') { say('Reading what it does'); const r = await hub.readme(t?.repo ?? id).catch((e) => { if (!t) throw e; return ''; }); if (r) text = `${reference(t?.repo ?? id, r)}\n${text}`; else text = `${t.name} (${t.repo}): ${t.about}\n${text}`; }
   d.link({ id, name: t?.name ?? id, text, allow: t?.plug === 'scan' ? t.bin : undefined }); return true;
 });
-handle('hub:about', async (repo) => intro(await hub.readme(str(repo, 150))));
+handle('hub:about', async (repo) => intro(await hub.raw(str(repo, 150))));
 handle('sec:scan', async () => {
   if (!project) throw new Error('Open a folder first.'); have ??= await installed(env); if (!Object.values(have).some(Boolean)) throw new Error('Install at least one scanner first.');
   const r = await inspect(project.root); const dir = path.join(trees, `scan-${Date.now().toString(36)}`); await addTree(r.root, r.head, dir);
