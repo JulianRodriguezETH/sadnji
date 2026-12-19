@@ -494,7 +494,7 @@ async function openTerm(kind, resume, extra = {}) {
   if (!api.web && !S.project && !resume && !['tool', 'claude', 'codex'].includes(kind)) { toast('Open a folder first.'); return; }
   const t = new Terminal({ fontFamily: 'JBMono, Menlo, monospace', fontSize: 13, fontWeight: 400, lineHeight: 1.25, allowTransparency: true, cursorBlink: true, theme: { ...INK[kind === 'codex' ? 'codex' : 'claude'], background: '#00000000', cyan: '#5ec8ff', blue: '#7aa2ff', red: '#ff5a4d', cursorAccent: '#000000' } });
   const fit = new FitAddon(); t.loadAddon(fit); const el = document.createElement('section'); el.className = `term glass in-up${kind === 'codex' ? ' by-codex' : ''}`;
-  el.innerHTML = `<header><span>${esc(resume?.title || (NAMES[kind] ?? (kind === 'shell' ? 'Shell' : kind === 'tool' ? SHELF.find((t) => t.id === extra.tool).name : 'Shannon')))}</span>${['claude', 'codex'].includes(kind) && !resume ? '<span class="links"></span>' : ''}<button class="x" aria-label="Close terminal">×</button></header><div class="tray" hidden></div><div class="screen"></div><i class="grip"></i>`; field.append(el);
+  el.innerHTML = `<header><span>${esc(resume?.title || (NAMES[kind] ?? (kind === 'shell' ? 'Shell' : kind === 'tool' ? SHELF.find((t) => t.id === extra.tool).name : 'Shannon')))}</span>${['claude', 'codex'].includes(kind) ? `<small class="at"></small>${resume ? '' : '<span class="links"></span>'}` : ''}<button class="x" aria-label="Close terminal">×</button></header><div class="tray" hidden></div><div class="screen"></div><i class="grip"></i>`; field.append(el);
   const k = terms.size; const W = Math.min(640, field.clientWidth - 24); Object.assign(el.style, { left: `${Math.max(12, Math.min(30 + k * 54, field.clientWidth - W - 12))}px`, top: `${8 + k * 46}px`, width: `${W}px`, height: `${Math.max(200, Math.min(410, field.clientHeight - 130 - k * 20))}px`, zIndex: ++z });
   glass(el); t.open($('.screen', el)); fit.fit(); let id;
   try { id = await api.termOpen({ kind, cols: t.cols, rows: t.rows, resume: resume?.id, ...extra }); } catch (e) { el.remove(); toast(esc(clean(e))); return; }
@@ -630,6 +630,14 @@ addEventListener('keydown', (e) => { if (S.view && (e.metaKey || e.ctrlKey) && e
 stage.addEventListener('click', (e) => { const j = e.target.closest('.jack'); if (j?.dataset.dir === 'in' && ropes.armed) ropes.tap(j); });
 
 function setProject(p) { const moved = S.project?.root !== p.root; S.project = p; if (moved) { cmd.value = tests.value = store.get(`cmd:${p.root}`, null) ?? p.test ?? ''; talk.innerHTML = ''; S.duo.links = []; chips(); $('.branch').textContent = ''; $('#merge').hidden = $('#undo').hidden = $('#ship').hidden = true; S.duo.worked = false; hello(); again().then(alone); ship(); } $('#pick').textContent = nameOf(p.root); $('#pick').title = `${p.root}, on ${p.branch}`; refresh(); if (S.view === 'dash') speak(title(), false, dashSay); if (S.view === 'queue') later.show(); }
+// The app follows them: another project, or a folder that is not there any more
+function leave() { S.project = null; talk.innerHTML = ''; S.duo.links = []; S.duo.worked = false; chips(); $('.branch').textContent = ''; $('#merge').hidden = $('#undo').hidden = $('#ship').hidden = true; $('#pick').textContent = 'Open a folder'; $('#pick').title = ''; reset(); hello(); if (S.view === 'terms') tidy(); if (S.view === 'dash') speak(title(), false, dashSay); if (S.view === 'queue') later.show(); }
+api.onProject((e) => {
+  if (e.gone) { leave(); toast(`${esc(e.gone)} is not on this computer any more. Choose another folder.`, 7000); return; }
+  const key = `links:${e.project.root}`; let l = []; try { l = JSON.parse(store.get(key, '[]')); } catch { /* none */ } store.set(key, JSON.stringify([...new Set([...l, ...e.links])])); // what was linked comes along
+  S.fresh = null; reset(); setProject(e.project); if (S.view === 'terms') tidy(); toast(`Now in ${esc(nameOf(e.project.root))}, where ${NAMES[e.agent]} is working.`, 6000);
+});
+api.onWhere((e) => { const T = terms.get(e.id); if (T) { const s = $('.at', T.el); if (s) s.textContent = e.name ? `in ${e.name}` : ''; } });
 $('#pick').onclick = async () => { if (S.run) return; if (S.lanes && !demo()) { toast('Keep or discard the result first.'); look(); return; } try { const p = await api.pickProject(); if (p?.fresh) { S.fresh = p.fresh; go('terms'); hello(); } else if (p) { S.fresh = null; reset(); setProject(p); } } catch (e) { toast(esc(clean(e))); } };
 
 const later = queueView({ api, $, $$, esc, clean, toast, speak, fx, kilo, store, getCmd: () => cmd.value, setCmd: keepCmd, has: () => api.web || !!S.project, saved: () => fig.burst() });

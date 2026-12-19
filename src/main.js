@@ -1,7 +1,8 @@
 import { app, BrowserWindow, dialog, ipcMain, nativeImage, Notification, powerSaveBlocker, session, shell } from 'electron';
 import { execFile } from 'node:child_process';
 import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
-import { cpSync, existsSync } from 'node:fs';
+import { cpSync, existsSync, realpathSync } from 'node:fs';
+import { randomUUID } from 'node:crypto';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -14,6 +15,7 @@ import { command } from './core/adapters.js';
 import { models, named } from './core/models.js';
 import { installed, scan, ownTarget } from './core/scan.js';
 import { SHELF, commandFor, brief } from './core/tools.js';
+import { Where, projectOf } from './core/where.js';
 import { Linked } from './core/linked.js';
 import { GitHub, REPO, intro } from './core/github.js';
 import { accounts, as, create, KEY } from './core/accounts.js';
@@ -72,6 +74,22 @@ async function openProject(dir) {
   return project;
 }
 
+// The folder on screen is the one they work in. It moves when Claude or Codex, in a terminal of their own, go to work in
+// another project, and it goes away when the folder does. Never in the middle of something this app is doing.
+const places = new Map(); let front = null; let watching = false; const gone = (dir) => !existsSync(dir);
+const idle = () => !run && !duo?.going && !queue.going && !getting && !duo?.log.some((x) => x.who === 'user');
+async function watch() {
+  if (watching || !w) return; watching = true;
+  try {
+    if (project && gone(project.root)) { const was = project.root; run?.stop(); run = null; const d = duo; duo = null; project = null; d?.close().catch(() => {}); for (const p of places.values()) p.skip = null; await remember({ project: null }); send('project', { gone: path.basename(was), was }); }
+    for (const [id, p] of places) { const r = await p.look().catch(() => p.root); const name = r && r !== project?.root ? path.basename(r) : ''; if (name !== (p.told ?? '')) { p.told = name; send('where', { id, name }); } }
+    const p = places.get(front) ?? [...places.values()].at(-1); const to = p?.root; if (!to || to === project?.root || to === p.skip || gone(to) || !idle()) return; p.skip = null;
+    const was = project?.root ?? p.start; try { for (const l of linked.list(was)) if (!linked.list(to).some((x) => x.id === l.id)) linked.add(to, { ...l, text: linked.text(was, l.id) }); const next = await openProject(to); send('project', { project: next, was, agent: p.agent, links: linked.list(to).map((l) => l.id) }); } catch { p.skip = to; }
+  } finally { watching = false; }
+}
+/** What is linked goes to the folder on screen and to the one each open terminal started in, which is the list it reads. */
+const homes = () => [...new Set([project.root, ...[...places.values()].filter((p) => p.root === project.root).map((p) => p.start)])];
+
 async function drop() { if (run) { run.stop(); await run.ended; await run.cleanup(); run = null; } }
 
 // Only our own page may talk to the main process.
@@ -95,7 +113,7 @@ handle('model:list', (agent) => models(agentOf(agent), mineEnv()));
 handle('model:pick', async (agent, id) => { brain[agentOf(agent)] = named(id); await remember({ models: brain }); if (duo) duo.models = { ...brain }; return { ...brain }; });
 handle('pick', async () => {
   const r = await dialog.showOpenDialog(w, { properties: ['openDirectory'], title: 'Open a git repository' });
-  if (r.canceled) return null; const dir = r.filePaths[0]; const i = await inspect(dir); bare = i.fresh ? dir : null; return bare ? { fresh: path.basename(dir) } : openProject(dir);
+  if (r.canceled) return null; const dir = r.filePaths[0]; const i = await inspect(dir); bare = i.fresh ? dir : null; for (const p of places.values()) p.skip = p.root; return bare ? { fresh: path.basename(dir) } : openProject(dir); // a choice of the user stays until they go somewhere new
 });
 let bare = null; // a folder without history, waiting for a yes
 handle('pick:begin', async () => { if (!bare) throw new Error('Open the folder again.'); const dir = bare; const { heavy } = await begin(dir); bare = null; return { ...await openProject(dir), heavy }; });
@@ -207,10 +225,10 @@ handle('duo:link', async (what, again) => {
   const say = (line) => send('install', { id, line }); const kept = again ? linked.text(project.root, id) : ''; let text = t ? brief(t) : 'Use it as reference, or propose the smallest integration that helps this project.';
   if (t?.get) { if (t.get.skills) await d.ready(); if (!(await present([t], env, d.dir ?? project.root))[t.id]) { getting = install(t, { env, cwd: t.get.skills ? d.dir : os.homedir(), say }); try { await getting.done; } finally { getting = null; } } if (t.get.skills) await d.save('Link', t.name); have = undefined; }
   if (kept) text = kept; else if (!t?.get?.skills && t?.plug !== 'scan') { say('Reading what it does'); const r = await hub.readme(t?.repo ?? id).catch((e) => { if (!t) throw e; return ''; }); if (r) text = `${reference(t?.repo ?? id, r)}\n${text}`; else text = `${t.name} (${t.repo}): ${t.about}\n${text}`; }
-  if (!t?.get?.skills) linked.add(project.root, { id, name: t?.name ?? id.split('/')[1], repo: t?.repo ?? id, text }); // skills are in the project already
+  if (!t?.get?.skills) for (const r of homes()) linked.add(r, { id, name: t?.name ?? id.split('/')[1], repo: t?.repo ?? id, text }); // skills are in the project already
   d.link({ id, name: t?.name ?? id.split('/')[1], text, allow: t?.plug === 'scan' ? t.bin : undefined }); return true;
 });
-handle('duo:unlink', async (what) => { const id = str(what, 150); const d = await both(); if (d.going) throw new Error('Wait until they finish.'); d.unlink(id); linked.remove(project.root, id); return true; });
+handle('duo:unlink', async (what) => { const id = str(what, 150); const d = await both(); if (d.going) throw new Error('Wait until they finish.'); d.unlink(id); for (const r of homes()) linked.remove(r, id); return true; });
 handle('hub:about', async (repo) => intro(await hub.raw(str(repo, 150))));
 handle('sec:scan', async () => {
   if (!project) throw new Error('Open a folder first.'); have ??= await installed(env); if (!Object.values(have).some(Boolean)) throw new Error('Install at least one scanner first.');
@@ -245,17 +263,21 @@ handle('term:open', async ({ kind, cols, rows, resume, target, mine: own, tool }
   }
   const bin = win ? 'powershell.exe' : env.SHELL || '/bin/sh';
   const args = win ? ['-NoLogo', ...(line ? ['-Command', line] : [])] : line ? ['-c', line, ...extra] : ['-l'];
+  let place1 = null; if ((kind === 'claude' || kind === 'codex') && !win) { // a name for its log, to know later where it works
+    let id = resume ?? null; if (kind === 'claude' && !resume) { id = randomUUID(); line += ` --session-id ${id}`; args[1] = line; } place1 = new Where({ agent: kind, cwd: cwd && existsSync(cwd) ? realpathSync(cwd) : cwd, config: its[KEY[kind]] || path.join(os.homedir(), `.${kind}`), id }); place1.start = cwd; place1.root = projectOf(cwd); place1.others = (n) => [...places.values()].some((p) => p !== place1 && p.id && n.includes(p.id));
+  }
   const size = (n, d) => Math.max(2, Math.min(500, Math.floor(n) || d));
   const t = pty.spawn(bin, args, { name: 'xterm-256color', cwd, env: its, cols: size(cols, 80), rows: size(rows, 24) });
-  const id = `t${t.pid}`; terms.set(id, t);
+  const id = `t${t.pid}`; terms.set(id, t); if (place1) { places.set(id, place1); front = id; }
   let wait = !!typed; // the command is typed but not started: pressing Enter is the user's part
   t.onData((data) => { send('term', { id, data }); if (wait) { wait = false; setTimeout(() => { if (terms.has(id)) t.write(typed); }, 700); } });
-  t.onExit(() => { terms.delete(id); send('term', { id, exit: true }); });
+  t.onExit(() => { terms.delete(id); places.delete(id); send('term', { id, exit: true }); });
   return id;
 });
-on('term:write', (id, d) => terms.get(id)?.write(str(d, 1 << 20)));
+// What the terminal answers by itself is not the user
+on('term:write', (id, d) => { if (places.has(id) && !/^\x1b(\[[\d;?>]*[cnRIO]|\]|P)/.test(d)) front = id; terms.get(id)?.write(str(d, 1 << 20)); });
 on('term:resize', (id, c, r) => { try { terms.get(id)?.resize(Math.max(2, c | 0), Math.max(2, r | 0)); } catch { /* it just closed */ } });
-on('term:close', (id) => { terms.get(id)?.kill(); terms.delete(id); });
+on('term:close', (id) => { terms.get(id)?.kill(); terms.delete(id); places.delete(id); });
 
 function open() {
   w = new BrowserWindow({
@@ -285,7 +307,7 @@ else {
       const r = await inspect(saved.project).catch(() => null);
       if (r?.ok) { project = { root: r.root, branch: r.branch, dirty: r.dirty, test: await testCommand(r.root) }; await rm(trees, { recursive: true, force: true }); await git(r.root, 'worktree', 'prune').catch(() => {}); }
     }
-    await queue.load(); open();
+    await queue.load(); open(); setInterval(watch, testing ? 400 : 2500); app.on('browser-window-focus', watch);
   });
   app.on('activate', () => { if (!w && app.isReady()) open(); });
   app.on('window-all-closed', () => { if (process.platform !== 'darwin') app.quit(); });

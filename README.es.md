@@ -16,6 +16,8 @@ El que dirige no puede editar archivos mientras decide y revisa. Él piensa y le
 
 El botón junto al mensaje cambia quién dirige: Claude, Codex o **Side by side**, donde Claude va primero y Codex ve su respuesta y su cambio, corrige lo que esté mal y sigue. Empieza con `@claude` o `@codex` para hablar solo con uno. Para usar siempre solo a Claude o a Codex, cierra la terminal compartida con su ×; **Both** la trae de vuelta.
 
+La carpeta de arriba a la derecha sigue el trabajo. Si Claude o Codex, en su propia ventana, se van a otro proyecto, la app va con ellos y con lo que enlazaste. Si borras la carpeta, sale de la pantalla. Y si eliges una carpeta tú, se queda hasta que ellos se muevan a otra.
+
 Arrastra o pega una imagen o un archivo y lo ves ahí mismo, en miniatura; haz clic para verlo grande. Los dos reciben una copia, así que tu original no cambia. En una terminal de Claude sola, al pasar el mouse por `[Image #3]` se ve la imagen.
 
 - **Tu carpeta es donde se construye.** Trabajan en el proyecto mismo, por turnos, así que ves cada cambio en el momento. Lo que tenías a medias recibe antes su propio commit, y cada turno después es otro commit.
