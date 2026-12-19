@@ -99,6 +99,7 @@ Drag the cables to change who does what. The sentence at the top always says wha
 - Every agent works in its own git worktree. Your folder is not touched.
 - Keeping a result makes a branch. Merging it is up to you.
 - Reviewers get read access only. The app never turns off either CLI's own permissions or sandbox.
+- An agent that goes silent does not hold everything up. If it hangs before doing any work it is started once more, and if it hangs later it is stopped and the app says so.
 - It uses the CLIs you already have, signed in the way you already are. It never sees your keys and has no server. The one request it makes by itself is to GitHub, for the star counts in the dashboard, at most every ten minutes and only while it is open. Semgrep downloads its rules from its own registry.
 
 Some limits to know about. Tests run on your machine with your permissions, on code an agent wrote. A mix is only as good as its tests: passing means no test failed, not that nothing is wrong. To run tests, the app copies `node_modules`, `.venv` or `vendor` from your folder into a temporary one, except on Windows, where the test command has to install them. And the agents start from your last commit, so uncommitted work is not included.

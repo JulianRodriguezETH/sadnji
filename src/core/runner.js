@@ -148,9 +148,13 @@ export class Run extends EventEmitter {
   }
 
   // ---- processes ----
-  async ask(agent, lane, verb, role, prompt, { fresh, images } = {}) {
+  /** How long an agent may stay silent, in ms: before its first sign of work, between messages, while a command runs, and after it has finished. */
+  patience = { first: 5 * 60_000, idle: 10 * 60_000, tool: 20 * 60_000, exit: 15_000 };
+
+  async ask(agent, lane, verb, role, prompt, { fresh, images, again } = {}) {
     if (this.stopped) throw new Error('Stopped');
     const key = `${agent}:${lane}`;
+    const before = this.sessions[key];
     const { bin, args } = command(agent, { role, session: fresh ? undefined : this.sessions[key], allow: this.allow, dirs: this.dirs, images });
     this.say({ type: 'begin', agent, lane, verb });
     let last = '';
@@ -160,23 +164,32 @@ export class Run extends EventEmitter {
     child.stderr.on('data', (d) => { err = (err + d).slice(-4000); });
     child.stdin.on('error', () => {});
     child.stdin.end(prompt);
+    // A CLI can lose its connection and never say so, or finish and never close. Neither may hold everything up.
+    let worked = false; let hung = 0; let late = false; let timer; let force; const lines = createInterface({ input: child.stdout }); let limit = this.patience.first;
+    const watch = (ms = limit) => { limit = ms; clearTimeout(timer); timer = setTimeout(() => { if (end) late = true; else hung = ms; this.kill([child]); force = setTimeout(() => { lines.close(); child.stdout.destroy(); child.stderr.destroy(); }, 4000); }, ms); };
+    watch();
     const closed = new Promise((ok) => {
       child.on('error', (e) => ok(e.code === 'ENOENT' ? `${NAMES[agent]} is not installed, or not on your PATH.` : e.message));
       child.on('close', (code) => ok(code ? `exit code ${code}` : null));
     });
-    for await (const line of createInterface({ input: child.stdout })) {
+    for await (const line of lines) {
+      watch();
       for (const e of parse(agent, line)) {
         if (e.session && !fresh) this.sessions[key] = e.session;
         if (e.kind === 'text') last = e.text;
+        if (e.kind === 'text' || e.kind === 'tool') worked = true;
         if (e.kind === 'end') end = { ...end, ...e };
         else if (e.kind === 'warn') err = e.text;
         this.say({ type: 'agent', agent, lane, ...e });
+        watch(end ? this.patience.exit : e.kind === 'tool' ? this.patience.tool : worked ? this.patience.idle : this.patience.first);
       }
     }
-    const bad = await closed;
-    const ok = !!end?.ok && !bad;
+    const bad = await closed; clearTimeout(timer); clearTimeout(force);
+    const ok = !!end?.ok && (!bad || late);
     this.say({ type: 'finish', agent, lane, verb, ok });
     if (this.stopped) throw new Error('Stopped');
+    if (hung && !worked && !again && !this.held) { this.sessions[key] = before; return this.ask(agent, lane, verb, role, prompt, { fresh, images, again: true }); }
+    if (hung) throw new Error(`${NAMES[agent]} said nothing for ${Math.max(1, Math.round(hung / 60_000))} min, so it was stopped.`);
     if (!ok) throw new Error(`${NAMES[agent]} stopped early. ${end?.error || err.trim().split('\n').pop() || bad || ''}`.trim());
     return { text: end.text || last };
   }
@@ -210,8 +223,8 @@ export class Run extends EventEmitter {
   /** Stops what the mixer is doing, not the run: the mix stays. */
   hold() { this.held = true; this.mixer?.stop(); this.kill(); }
 
-  kill() {
-    for (const c of this.kids) {
+  kill(kids = this.kids) {
+    for (const c of kids) {
       if (!c.pid) continue;
       if (win) spawn('taskkill', ['/pid', String(c.pid), '/T', '/F'], { windowsHide: true });
       else {

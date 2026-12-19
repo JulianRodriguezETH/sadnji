@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 // Stands in for both CLIs in tests. It speaks their real output formats.
+import { spawn } from 'node:child_process';
 import { appendFileSync, mkdirSync, writeFileSync, existsSync } from 'node:fs';
 import path from 'node:path';
 const me = path.basename(process.argv[1]).replace(/\.\w+$/, '');
@@ -8,6 +9,10 @@ let prompt = '';
 for await (const c of process.stdin) prompt += c;
 appendFileSync(process.env.FAKE_LOG, `${JSON.stringify({ me, args, cwd: process.cwd(), prompt, account: process.env[me === 'claude' ? 'CLAUDE_CONFIG_DIR' : 'CODEX_HOME'] })}\n`);
 if (process.env.FAKE_HANG) await new Promise((r) => setTimeout(r, 60000));
+if (process.env.FAKE_STALL === `${me}:always` || (process.env.FAKE_STALL === `${me}:once` && !existsSync(`${process.env.FAKE_LOG}.stalled`))) { // the connection is lost right after it starts
+  writeFileSync(`${process.env.FAKE_LOG}.stalled`, ''); console.log(me === 'claude' ? '{"type":"system","subtype":"init","session_id":"lost","model":"m"}' : '{"type":"thread.started","thread_id":"lost"}'); await new Promise((r) => setTimeout(r, 60000));
+}
+if (process.env.FAKE_LINGER) spawn('sleep', ['60'], { detached: true, stdio: ['ignore', 'inherit', 'inherit'] }).unref(); // something it left running holds the pipe open
 if (process.env.FAKE_BROKEN === me) { console.error('not signed in'); process.exit(1); }
 const readOnly = args.includes('read-only') || args.includes('--tools');
 const round = Number(process.env.FAKE_APPROVE_AT ?? 1);
