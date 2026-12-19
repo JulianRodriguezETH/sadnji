@@ -186,7 +186,7 @@ handle('duo:again', async (agent) => { if (!duo) throw new Error('There is nothi
 handle('duo:stop', () => { getting?.stop(); duo?.stop(); });
 handle('duo:place', async (where) => {
   if (!where) return place; if (!['folder', 'copy'].includes(where)) throw new Error('Bad input'); if (where === place) return place; if (duo?.going) throw new Error('Wait until they finish.'); if (duo && !duo.direct && duo.repo && duo.tip !== duo.repo.head) throw new Error('Save what they did to your folder first.');
-  await duo?.close(); duo = null; place = where; await remember({ place }); return place;
+  await duo?.close(); duo = null; place = where; return place;
 });
 handle('duo:undo', async () => { if (!duo) throw new Error('There is nothing to undo.'); return duo.undo(); });
 // From the folder to GitHub. The tests run first, and Gitleaks looks for keys if it is installed.
@@ -273,7 +273,7 @@ else {
     await rm(drops, { recursive: true, force: true }).catch(() => {}); await findPath();
     const saved = await readFile(settings, 'utf8').then(JSON.parse).catch(() => null);
     for (const a of Object.keys(KEY)) { const id = saved?.accounts?.[a]?.id; const x = id && (await accounts(a, env)).find((y) => y.id === id); if (x) pick[a] = { id: x.id, dir: x.dir }; }
-    if (['folder', 'copy'].includes(saved?.place)) place = saved.place;
+    if (saved?.workIn === 'copy') place = 'copy'; // only by hand, in settings.json
     for (const a of Object.keys(brain)) try { brain[a] = named(saved?.models?.[a]); } catch { /* its own default */ }
     if (saved?.project) {
       const r = await inspect(saved.project).catch(() => null);

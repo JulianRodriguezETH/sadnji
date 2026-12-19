@@ -21,7 +21,6 @@ Arrastra o pega una imagen o un archivo y lo ves ahí mismo, en miniatura; haz c
 - **Tu carpeta es donde se construye.** Trabajan en el proyecto mismo, por turnos, así que ves cada cambio en el momento. Lo que tenías a medias recibe antes su propio commit, y cada turno después es otro commit.
 - **Undo** deshace todo lo que hizo el último mensaje, y nunca lo que tú cambiaste después.
 - **Upload to GitHub** aparece cuando la carpeta tiene algo que GitHub no tiene. Primero corren tus pruebas y, si [Gitleaks](https://github.com/gitleaks/gitleaks) está instalado, busca claves. Si algo falla, pregunta antes de seguir. Nunca fuerza una subida. Si el proyecto aún no está en GitHub, crea un repositorio privado con `gh`, el programa de GitHub.
-- **In a copy.** El botón junto al mensaje cambia a trabajar en una copia, en una rama `sadnji/together-…`. Nada llega a tu carpeta hasta que pulsas **Save to my folder**. La mezcladora y la cola siempre trabajan así.
 - Los secretos como `.env` y los archivos de claves quedan fuera de todos los commits, salvo que ya estuvieran en el historial del proyecto.
 - **Cualquier cuenta.** Pulsa **Claude** o **Codex** para elegir con qué usuario trabaja. La app encuentra las de este equipo (`~/.claude`, `~/.claude-trabajo`, `~/.codex-b`…), y puedes añadir otra e iniciar sesión. Lee el nombre de la cuenta, nunca las claves.
 - **Cualquier modelo.** El mismo menú elige el modelo: Fable, Opus, Sonnet o Haiku para Claude, siempre el más nuevo de cada uno, y para Codex la lista que él da para tu cuenta. También puedes escribir otro nombre. Vale para la terminal, la mezcladora y la cola, y la app lo recuerda.
@@ -101,7 +100,7 @@ La vista Security corre escáneres de código abierto que ya tengas instalados (
 | **Fuse** | Los dos construyen aparte. Uno de ellos une las dos versiones. |
 | **Handoff** | Uno empieza y el otro termina sobre los mismos archivos. |
 
-- **Tú decides dónde trabajan.** En la terminal compartida, en tu carpeta o en una copia. En la mezcladora y la cola, cada agente tiene su propio worktree de git y tu carpeta no se toca. La app nunca borra un proyecto: solo las copias que hizo, y lo comprueba antes.
+- **Cada modo en su sitio.** En la terminal compartida trabajan en tu carpeta. En la mezcladora y la cola, cada agente tiene su propio worktree de git y tu carpeta no se toca. La app nunca borra un proyecto: solo las copias que hizo, y lo comprueba antes.
 - **Gasta menos tokens.** El revisor solo ve lo que cambió desde la ronda anterior, los lockfiles y binarios no se envían y los registros de pruebas se recortan a los errores. Relay y Handoff son los más baratos; Mix y Fuse construyen todo dos veces, pero Mix une las versiones sin llamar a un modelo, salvo que sus pruebas se contradigan.
 - **Una carpeta sin git también sirve.** Con un botón se crea el primer commit y solo se añade `.git`. Los secretos como `.env` y los archivos de más de 50 MB quedan fuera.
 - **Nadie deja todo esperando.** Si un agente se queda pegado antes de empezar, se vuelve a lanzar una vez. Si se pega después, se detiene y la app te avisa.
