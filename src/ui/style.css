@@ -248,3 +248,7 @@ table{width:100%;border-collapse:collapse}th,td{padding:9px 10px 9px 0;text-alig
 @media(prefers-reduced-motion:reduce){.todo .going i{animation:none}}@media(max-width:760px){#lead{font-size:14px;padding:0 6px}}
 .pair{container-type:inline-size}.who1,#merge{flex:none;white-space:nowrap}.pair .branch{min-width:0}@container (max-width:620px){.pair .branch,.pair .links{display:none}}
 #undo,#ship{flex:none;white-space:nowrap;min-height:25px;font-size:16px;padding:0 9px}.ln a{color:inherit;text-underline-offset:3px}.ln.ask{color:#fff}
+/* where you write: one thin, quiet line */
+.pair::before{bottom:9px}#ask{gap:10px;align-items:center;padding:4px 12px 5px 24px;border-top-color:rgba(255,255,255,.13)}#ask>i{font:400 13px/30px var(--mono);color:rgba(255,255,255,.5);align-self:flex-end}#ask:focus-within>i{color:#19ff5f;text-shadow:none}#ask textarea{padding:5px 0;font-size:13px;line-height:20px;letter-spacing:.01em}#ask textarea::placeholder{color:rgba(255,255,255,.5)}
+#ask>.key{margin:0 0 3px;min-height:24px;padding:0 8px;font:400 12px/1 var(--mono)}#lead{background:none;box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none;color:rgba(255,255,255,.66);text-shadow:none}#lead:hover{background:rgba(255,255,255,.12);color:#fff}
+@media(pointer:coarse){#ask textarea{font-size:16px;line-height:22px}#ask>.key{min-height:34px}}
