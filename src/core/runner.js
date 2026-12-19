@@ -10,7 +10,7 @@ import * as P from './prompts.js';
 import * as G from './git.js';
 import { slim, slimLog, tokens } from './lean.js';
 import { Mixer, borrow, isTest } from './mixer.js';
-import { decide, points, touched, votes, without } from './court.js';
+import { decide, lessons, points, touched, votes, without } from './court.js';
 
 const win = process.platform === 'win32';
 
@@ -252,7 +252,7 @@ export class Run extends EventEmitter {
   }
 
   /** What this run taught, to remember once the user keeps the result. */
-  lessons() { return this.mixer?.final ? this.ruled.map((p) => `${p.keep ? 'Yes' : 'No'}: ${p.name}${p.by === 'mix' ? '' : `. ${p.why}`}`.slice(0, 240)) : []; }
+  lessons() { return this.mixer?.final ? lessons(this.ruled) : []; }
 
   // ---- results ----
   get title() { return this.prompt.trim().split('\n')[0].slice(0, 70); }

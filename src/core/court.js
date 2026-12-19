@@ -19,9 +19,21 @@ export function decide(pts, ballots, forced = {}) {
   return pts.map((p, i) => {
     if (Object.hasOwn(forced, p.id)) return { ...p, keep: !!forced[p.id], why: 'Your decision.', by: 'you' };
     const v = ballots.map((b) => b[i]).filter(Boolean); const sum = v.reduce((s, x) => s + (x.keep ? 1 : -1) * CLASS[x.on.toUpperCase()], 0); if (!v.length || !sum) return { ...p, keep: null, why: '', by: 'mix' };
-    const keep = sum > 0; const best = v.filter((x) => x.keep === keep).sort((a, b) => CLASS[b.on.toUpperCase()] - CLASS[a.on.toUpperCase()])[0]; return { ...p, keep, why: best.why, on: best.on, by: v.length > 1 && v.every((x) => x.keep === keep) ? 'both' : 'one' };
+    const keep = sum > 0; const best = v.filter((x) => x.keep === keep).sort((a, b) => CLASS[b.on.toUpperCase()] - CLASS[a.on.toUpperCase()])[0]; return { ...p, keep, why: plain(best.why, pts), on: best.on, by: v.length > 1 && v.every((x) => x.keep === keep) ? 'both' : 'one' };
   });
 }
+
+/** "It clashes with point 3" means nothing to whoever reads it later, so the number becomes the name of the test. */
+const plain = (why, pts) => why.replace(/\b(?:points?|puntos?)\s+#?\d+(?:(?:\s*,\s*|\s+)(?:(?:and|y|e|or|o)\s+)?#?\d+)*/gi, (m) => m.replace(/^\D+/, '').replace(/#?(\d+)/g, (x, n) => (pts[n - 1] ? `"${pts[n - 1].name}"` : x)));
+
+/** What a project learns: one line per test, with what it checks. A name that won and lost keeps the winner, and what nobody voted on is left out. */
+export function lessons(ruled) {
+  const told = ruled.filter((p) => p.by !== 'mix'); const won = new Set(ruled.filter((p) => p.keep).map((p) => p.name));
+  return told.filter((p) => p.keep || !won.has(p.name)).map((p) => { const line = String(p.code ?? '').split('\n').find((l) => /\b(assert|expect)|\.(Error|Fatal)/.test(l))?.trim().replace(/^(?:test|it)\(.*?=>\s*/, '') ?? ''; return `${p.keep ? 'Yes' : 'No'}: ${p.name}. ${p.why}`.slice(0, 240) + (line ? ` [${line.slice(0, 120)}]` : ''); });
+}
+const about = (l) => l.replace(/^(Yes|No): /, '').split('. ')[0];
+/** New decisions take the place of older ones about the same test. */
+export const learn = (old, fresh) => { const now = new Set(fresh.map(about)); return [...old.filter((l) => !now.has(about(l))), ...fresh].slice(-30); };
 
 /** The names of the tests a file holds. */
 export const names = (text) => [...String(text).matchAll(/\b(?:test|it)(?:\.\w+)?\(\s*(['"`])((?:\\.|(?!\1).)+)\1|^\s*(?:async )?def (test_\w+)|^func (Test\w+)/gm)].map((m) => (m[2] ?? m[3] ?? m[4]).replace(/\\(.)/g, '$1'));

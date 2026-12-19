@@ -4,7 +4,7 @@ import { execFileSync } from 'node:child_process';
 import { chmodSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { beside, decide, names, touched, votes, without } from '../src/core/court.js';
+import { beside, decide, learn, lessons, names, touched, votes, without } from '../src/core/court.js';
 import { Run } from '../src/core/runner.js';
 import { git } from '../src/core/git.js';
 
@@ -14,6 +14,12 @@ test('reads the votes, and only clear ones', () => {
 test('the task weighs more than taste, a tie is left open, and the user wins', () => {
   const p = ['a', 'b', 'c', 'd'].map((id) => ({ id, name: id })); const y = (on) => ({ keep: true, on, why: 'y' }); const n = (on) => ({ keep: false, on, why: 'n' });
   assert.deepEqual(decide(p, [[y('task'), y('sense'), y('sense'), y('task')], [n('sense'), n('sense'), y('project'), y('task')]], { d: false }).map((x) => [x.keep, x.by]), [[true, 'one'], [null, 'mix'], [true, 'both'], [false, 'you']]);
+});
+test('the reasons and the memory make sense on their own', () => {
+  const p = [{ id: 'a', name: 'empty text', code: "test('empty text', () => assert.equal(price(''), NaN));" }, { id: 'b', name: 'empty text', code: "test('empty text', () => {\n  assert.equal(price(''), null);\n});" }, { id: 'c', name: 'words' }];
+  const v = (keep, why) => ({ keep, on: 'task', why }); const r = decide(p, [[v(false, 'It clashes with points 2 and 3, and point 9.'), v(true, 'null, as in the project'), undefined]]);
+  assert.equal(r[0].why, 'It clashes with "empty text" and "words", and 9.'); const l = lessons(r); assert.deepEqual(l, ["Yes: empty text. null, as in the project [assert.equal(price(''), null);]"]);
+  assert.deepEqual(learn(['No: empty text. old', 'Yes: other. x'], l), ['Yes: other. x', ...l]);
 });
 test('takes one test out, or says it cannot', () => {
   const js = "import x;\n\ntest('a', () => {\n  if (1) {\n    one();\n  }\n});\n\ntest('b \\'q\\'', () => {\n  two();\n});\ntest('c', () => three());\n"; assert.deepEqual(names(js), ['a', "b 'q'", 'c']); assert.deepEqual(names(without(js, 'a')), ["b 'q'", 'c']); assert.doesNotMatch(without(js, 'a'), /one|if/); assert.deepEqual(names(without(js, 'c')), ['a', "b 'q'"]); assert.deepEqual(names(without(js, "x > b 'q'")), ['a', 'c']); assert.equal(without(js, 'zz'), null); assert.equal(without(`${js}${js}`, 'a'), null);
@@ -49,7 +55,7 @@ const drops = (name) => (name === 'refuses $15' ? 'DROP | TASK | la tarea pide l
 test('a contradiction is ruled on and the result passes every test that counts', { skip }, async () => {
   const s = shop({ claude: drops, codex: drops, code: CODE, rules: ['Yes: old rule'] }); await start(s); s.seen.length = 0; const r = await s.run.settle(cmd); assert.equal(r.pass, true); assert.deepEqual(Object.fromEntries(r.points.map((p) => [p.name, p.keep])), { 'refuses $15': false, 'reads $15': true, 'refuses words': true }); assert.equal(r.points.find((p) => !p.keep).why, 'la tarea pide leer $15');
   const calls = s.log(); assert.equal(calls.filter((c) => c.job === 'court').length, 2); for (const c of calls.filter((x) => x.job === 'court')) { assert.doesNotMatch(c.p, /Claude|Codex/, 'nobody learns who wrote what'); assert.match(c.p, /old rule/); } assert.match(calls[0].p, /old rule/); assert.deepEqual(s.seen.map((e) => e.type).filter((t) => t !== 'court'), [], 'the rest of the screen stays still');
-  const m = s.run.mixer; assert.equal((await m.check(r.pick, cmd)).settled, true); assert.match((await m.look(r.pick)).text, /isNaN/); assert.deepEqual(s.run.lessons().filter((l) => l.startsWith('No')), ['No: refuses $15. la tarea pide leer $15']); const n = s.log().length;
+  const m = s.run.mixer; assert.equal((await m.check(r.pick, cmd)).settled, true); assert.match((await m.look(r.pick)).text, /isNaN/); assert.deepEqual(s.run.lessons().filter((l) => l.startsWith('No')), ["No: refuses $15. la tarea pide leer $15 [assert.throws(() => read('$15'));]"]); const n = s.log().length;
   await m.keep(r.pick, 'kept'); s.g('checkout', '-q', 'kept'); assert.deepEqual(s.g('ls-files').split('\n').sort(), ['package.json', 'read.js', 'test/read.2.test.js', 'test/read.test.js']); assert.doesNotMatch(readFileSync(path.join(s.root, 'test/read.2.test.js'), 'utf8'), /refuses \$15/); const { NODE_TEST_CONTEXT, ...env } = process.env; execFileSync('node', ['--test'], { cwd: s.root, env }); assert.equal(s.log().length, n); s.run.mixer = null; await s.run.cleanup(); assert.equal((await git(s.root, 'worktree', 'list')).trim().split('\n').length, 1);
 });
 test('it runs without a model when the ruling alone is enough, and a flip does not ask again', { skip }, async () => {

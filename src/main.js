@@ -6,6 +6,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import pty from 'node-pty';
+import { learn } from './core/court.js';
 import { Run } from './core/runner.js';
 import { inspect, git } from './core/git.js';
 import { usage } from './core/usage.js';
@@ -117,7 +118,7 @@ handle('mix:clash', (cmd) => mixer().clash(str(cmd, 2000)));
 handle('mix:save', async (p) => { // into the user's folder, on the branch they are on
   const m = mixer(); const root = run.repo.root; const learned = m.settled(picks(p)) ? run.lessons() : []; const b = await m.keep(picks(p), run.branch); run.mixer = null; await drop();
   try { await git(root, 'merge', '--no-edit', b); } catch (e) { await git(root, 'merge', '--abort').catch(() => {}); throw new Error(`Git could not combine it with your folder: ${e.message.split('\n')[0]} The work is safe on ${b}.`); }
-  if (learned.length) await law([...new Set([...(await law()), ...learned])].slice(-30)); await git(root, 'branch', '-d', b).catch(() => {}); return (await inspect(root)).branch;
+  if (learned.length) await law(learn(await law(), learned)); await git(root, 'branch', '-d', b).catch(() => {}); return (await inspect(root)).branch;
 });
 handle('discard', drop);
 // Security: scanners read a clean copy of the last commit, never the user's folder.
