@@ -7,7 +7,7 @@ let n = 0; let defs;
 const maps = new Map(); // one map per size, worked out a single time
 function map(w, h, radius, rim) {
   const key = `${w}x${h}`; if (maps.has(key)) return maps.get(key);
-  const c = document.createElement('canvas'); const k = 0.5; // half size is plenty, the filter smooths it
+  const c = document.createElement('canvas'); const k = w * h > 60_000 ? 0.25 : 0.5; // a small one is plenty, the filter smooths it
   c.width = Math.max(2, Math.round(w * k)); c.height = Math.max(2, Math.round(h * k));
   const g = c.getContext('2d'); const im = g.createImageData(c.width, c.height); const r = Math.min(radius, w / 2, h / 2);
   for (let y = 0, o = 0; y < c.height; y++) for (let x = 0; x < c.width; x++, o += 4) {

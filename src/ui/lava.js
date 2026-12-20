@@ -22,7 +22,7 @@ void main(){vec2 p=gl_FragCoord.xy/r.y;float w=r.x/r.y;float y=p.y;
 
 export function lava(canvas, calm) {
   const gl = canvas.getContext('webgl', { alpha: true, premultipliedAlpha: true, antialias: false, powerPreference: 'low-power' }); let want = 0; let fill = null; let heat = 0; let hot = 0; let t = 40; let last = 0; let raf = 0; let on = false;
-  if (!gl) { canvas.classList.add('flat'); return { set(v) { canvas.style.setProperty('--f', v); }, show() {} }; }
+  if (!gl) { canvas.classList.add('flat'); return { set(v) { canvas.style.setProperty('--f', v); }, show() {}, warm() {} }; }
   const sh = (k, s) => { const x = gl.createShader(k); gl.shaderSource(x, s); gl.compileShader(x); return x; }; const pr = gl.createProgram(); gl.attachShader(pr, sh(gl.VERTEX_SHADER, VERT)); gl.attachShader(pr, sh(gl.FRAGMENT_SHADER, FRAG)); gl.linkProgram(pr); gl.useProgram(pr);
   gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW); const at = gl.getAttribLocation(pr, 'p'); gl.enableVertexAttribArray(at); gl.vertexAttribPointer(at, 2, gl.FLOAT, false, 0, 0); const U = Object.fromEntries(['r', 't', 'f', 'h'].map((k) => [k, gl.getUniformLocation(pr, k)]));
   new ResizeObserver(() => { const w = canvas.clientWidth; const h = canvas.clientHeight; if (!w || !h) return; canvas.width = w; canvas.height = h; gl.viewport(0, 0, w, h); paint(); }).observe(canvas);
@@ -33,6 +33,7 @@ export function lava(canvas, calm) {
   const go = () => { if (on && !raf && !calm.matches && !document.hidden) { last = performance.now(); raf = requestAnimationFrame(tick); } };
   document.addEventListener('visibilitychange', () => { if (document.hidden) { cancelAnimationFrame(raf); raf = 0; } else go(); });
   return {
+    warm() { if (!canvas.width) return; paint(); }, // the graphics card gets it ready before it is seen
     set(v, working) { want = v; hot = working ? 1 : 0.12; if (fill === null || calm.matches) { fill = v; heat = hot; paint(); } },
     show(v) { on = v; if (v) { if (calm.matches) paint(); go(); } else { cancelAnimationFrame(raf); raf = 0; } },
   };

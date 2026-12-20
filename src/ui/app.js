@@ -612,6 +612,7 @@ pent.onsubmit = (e) => { e.preventDefault(); if (!$('#own').checked) { toast('Co
 // ---------- map and usage ----------
 const nameOf = (cwd) => cwd.split(/[\\/]/).filter(Boolean).pop() || 'unknown';
 const ago = (t) => { const d = Math.floor((Date.now() - t) / 864e5); return d < 1 ? 'today' : d === 1 ? 'yesterday' : `${d} days ago`; };
+const DAY = new Intl.DateTimeFormat('en', { month: 'short', day: 'numeric' });
 async function showUsage() { // what was there last time is drawn at once, and it is brought up to date after
   const draw = (u) => { const k = JSON.stringify(u.sessions); if (S.useKey === k && ($('#v-usage .use') || S.bare)) { S.bare = !u.sessions.length; stand('usage'); return; } S.useKey = k; drawUsage(u); glass($('#v-usage')); };
   const v = $('#v-usage'); v.classList.remove('still'); if (S.use) { draw(S.use); } const u = await api.usage(30); const again1 = !!S.use; S.use = u; if (S.view !== 'usage') return; if (again1) v.classList.add('still'); const top = v.scrollTop; draw(u); v.scrollTop = top;
@@ -620,7 +621,7 @@ function drawUsage(u) {
   const v = $('#v-usage'); S.bare = !u.sessions.length; stand('usage'); if (S.bare) { v.innerHTML = ''; if (!$('#scene canvas')) { sign($('.plane>div'), 'No sessions', calm.matches); sign($('.plane .low'), 'yet', calm.matches); } return; }
   const key = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; const days = Array.from({ length: 30 }, (_, i) => { const d = new Date(); d.setDate(d.getDate() - 29 + i); return d; }); const sum = { claude: {}, codex: {} };
   for (const s of u.sessions) for (const [d, n] of Object.entries(s.days)) sum[s.agent][d] = (sum[s.agent][d] ?? 0) + n; const last = [...u.sessions].sort((x, y) => y.last - x.last).slice(0, 30);
-  const val = (a) => days.map((d) => sum[a][key(d)] ?? 0); const max = Math.max(1, ...val('claude'), ...val('codex')); const lab = (d) => d.toLocaleDateString('en', { month: 'short', day: 'numeric' });
+  const val = (a) => days.map((d) => sum[a][key(d)] ?? 0); const max = Math.max(1, ...val('claude'), ...val('codex')); const lab = (d) => DAY.format(d);
   const chart = (a, i, css) => `<section class="panel glass in-up" style="--i:${i}"><h2>${NAMES[a]}</h2><div class="big">${num(val(a).reduce((x, y) => x + y, 0))}</div><p>tokens in 30 days</p><div class="bars" style="${css}">${val(a).map((n, j) => `<div tabindex="0" data-t="${lab(days[j])}: ${num(n)}" aria-label="${lab(days[j])}: ${num(n)} tokens"><i class="${n ? '' : 'z'}" style="--i:${j};height:${n ? Math.max(4, (n / max) * 100) : 0}%"></i></div>`).join('')}</div><div class="ax"><span>${lab(days[0])}</span><span>${lab(days[29])}</span></div></section>`;
   v.innerHTML = `<div class="use">${chart('claude', 0, '--c:var(--a)')}${chart('codex', 1, '--c:var(--b)')}<section class="glass wide past in-up" style="--i:2"><ul>${last.map((x, i) => `<li><i class="dot ${x.agent}"></i><div><b>${esc(x.title || 'Untitled session')}</b><span>${NAMES[x.agent]} in ${esc(nameOf(x.cwd))}, ${ago(x.last)}</span></div><button class="btn" data-back="${i}">Continue</button></li>`).join('')}</ul></section></div>${api.web ? '<p class="foot">Sample data.</p>' : ''}`;
   $$('[data-back]', v).forEach((b) => { b.onclick = () => { const x = last[b.dataset.back]; S.back = true; go('terms'); setTimeout(() => openTerm(x.agent, x).finally(() => { S.back = false; alone(); }), 260); }; });
@@ -675,7 +676,15 @@ $('#pick').onclick = async () => { if (S.run) return; if (S.lanes && !demo()) { 
 const later = queueView({ api, $, $$, esc, clean, toast, speak, fx, getCmd: () => cmd.value, getLead: () => S.lead, read, calm, fresh: (n) => { S.fresh = n; go('terms'); hello(); }, saved: () => fig.burst() });
 api.onRun(onRun); reset(); showTest(S.cables.some((x) => x.includes('test'))); ropes.set(S.cables); refresh();
 function enter() { if (S.view) return; $('#intro').classList.add('bye'); setTimeout(() => $('#intro').remove(), 700); fx('plug'); go('terms'); glass(); }
-stand('intro', true); document.body.dataset.view = 'intro'; document.body.style.setProperty('--cam', 'scale(1.5) translate(0,-7%)'); $('#enter').onclick = enter; $('#intro').onclick = enter; addEventListener('keydown', (e) => { if (!S.view && !e.metaKey && !e.ctrlKey && !e.altKey && e.key !== 'Tab') { e.preventDefault(); enter(); } });
+// The first time something is drawn the graphics card has to get ready for it, and that is felt as a jolt. It is done here,
+// behind the first screen, one view at a time and too faint to be seen. Whoever comes in sooner stops it.
+async function warm() {
+  const rest = (ms = 40) => new Promise((r) => { setTimeout(() => requestAnimationFrame(() => r()), ms); }); await document.fonts.ready; await rest(700); if (S.view) return; try { sound(); } catch { /* no audio device */ }
+  for (const id of ['terms', 'rack', 'queue', 'dash', 'usage']) {
+    await rest(); if (S.view) return; const v = $(`#v-${id}`); v.classList.add('warm'); v.hidden = false; if (id === 'rack') { nerves.show(true); ropes.size(); } if (id === 'queue') later.warm(); glass(v); await rest(80); if (id === 'rack' && S.view !== 'rack') nerves.show(false); v.classList.remove('warm'); if (S.view !== id) v.hidden = true;
+  }
+}
+stand('intro', true); warm(); document.body.dataset.view = 'intro'; document.body.style.setProperty('--cam', 'scale(1.5) translate(0,-7%)'); $('#enter').onclick = enter; $('#intro').onclick = enter; addEventListener('keydown', (e) => { if (!S.view && !e.metaKey && !e.ctrlKey && !e.altKey && e.key !== 'Tab') { e.preventDefault(); enter(); } });
 document.fonts.ready.then(() => { const h = $('#intro h1'); if (h) decode(h, NAME, 900); });
 document.fonts.ready.then(() => { blobs(); ropes.follow(600); });
 (async () => {

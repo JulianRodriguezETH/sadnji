@@ -61,7 +61,7 @@ export class Figure {
   constructor(canvas) {
     Object.assign(this, { canvas, cell: [5, 8], at: null, to: null, vel: [0, 0, 0], veil: 1, hide: true, ground: 0 }); this.wind = 0.35; this.gust = 0; this.glow = [0, 0, 0]; this.want = [0, 0, 0]; this.flash = 0; this.ph = 0; this.fade = 0; this.t = 0; this.calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
     // The graphics card can drop everything it holds. Nothing broken is shown meanwhile, and it is made again when it is back.
-    canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); this.loaded = false; if (this.raf) cancelAnimationFrame(this.raf); this.raf = 0; canvas.style.visibility = 'hidden'; }); canvas.addEventListener('webglcontextrestored', () => { this.frame = null; this.setup(); });
+    canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); this.loaded = false; if (this.raf) cancelAnimationFrame(this.raf); this.raf = 0; this.cap = null; canvas.style.visibility = 'hidden'; }); canvas.addEventListener('webglcontextrestored', () => { this.frame = null; this.setup(); });
     this.setup(); addEventListener('resize', () => this.size()); this.size();
   }
 
@@ -78,11 +78,12 @@ export class Figure {
 
   size() { this.d = Math.min(devicePixelRatio || 1, 2); this.w = innerWidth; this.h = innerHeight; this.frame = null; if (this.calm && this.loaded) this.draw(); }
 
-  // The canvas is only as big as the figure needs, so nothing else on screen has to be painted again.
+  // The canvas is only as big as the figure needs, so nothing else on screen has to be painted again. Giving it another
+  // size stops everything for a moment, so it only grows: the figure is drawn in its lower left corner and the rest is empty.
   fit(r) {
-    const f = this.frame; const same = f && r[0] >= f[0] && r[1] >= f[1] && r[2] <= f[2] && r[3] <= f[3] && (r[2] - r[0]) * (r[3] - r[1]) > (f[2] - f[0]) * (f[3] - f[1]) * 0.55; if (same) return;
-    const g = this.to && this.at.some((a, i) => Math.abs(a - this.to[i]) > 2) ? 90 : 4; const n = [Math.max(0, Math.floor(r[0] - g)), Math.max(0, Math.floor(r[1] - g)), Math.min(this.w, Math.ceil(r[2] + g)), Math.min(this.h, Math.ceil(r[3] + g))]; if (n[2] - n[0] < 2 || n[3] - n[1] < 2) return; this.frame = n;
-    const c = this.canvas; c.width = (n[2] - n[0]) * this.d; c.height = (n[3] - n[1]) * this.d; c.style.cssText = `visibility:visible;width:${n[2] - n[0]}px;height:${n[3] - n[1]}px;transform:translate(${n[0]}px,${n[1]}px)`; this.gl.viewport(0, 0, c.width, c.height);
+    const n = [Math.max(0, Math.floor(r[0] - 4)), Math.max(0, Math.floor(r[1] - 4)), Math.min(this.w, Math.ceil(r[2] + 4)), Math.min(this.h, Math.ceil(r[3] + 4))]; const w = n[2] - n[0]; const h = n[3] - n[1]; if (w < 2 || h < 2) return; this.frame = n; const { d, canvas: c } = this; const k = this.cap ?? [0, 0];
+    if (w > k[0] || h > k[1] || k[2] !== d) { const up = (a, b) => Math.max(a, Math.ceil((b * 1.12) / 64) * 64); this.cap = k[2] === d ? [up(k[0], w), up(k[1], h), d] : [up(0, w), up(0, h), d]; c.width = this.cap[0] * d; c.height = this.cap[1] * d; c.style.visibility = 'visible'; c.style.width = `${this.cap[0]}px`; c.style.height = `${this.cap[1]}px`; }
+    c.style.transform = `translate(${n[0]}px,${n[3] - this.cap[1]}px)`; this.gl.viewport(0, 0, w * d, h * d);
   }
 
   /** Walk to a place: centre x, floor y, height, all in pixels. */
@@ -107,10 +108,10 @@ export class Figure {
   }
 
   draw() {
-    const { gl, u, d, canvas: c } = this; if (!gl || !this.w || !this.at) return; const [cx, floor, H] = this.at; const W = (H * 900) / 840; const x = cx - W * 0.42; const y = floor - H * 0.985;
+    const { gl, u, d } = this; if (!gl || !this.w || !this.at) return; const [cx, floor, H] = this.at; const W = (H * 900) / 840; const x = cx - W * 0.42; const y = floor - H * 0.985;
     // only the part of the screen around the figure is worked out
-    const q = [x - H * 0.34, y - H * 0.06, x + W + H * 0.22, floor + H * 0.34].map((v, i) => Math.max(0, Math.min(i % 2 ? this.h : this.w, v))); this.fit(q); if (!this.frame) return; const r = q.map((v) => v * d); const ox = this.frame[0] * d; const oy = this.frame[1] * d;
-    gl.disable(gl.SCISSOR_TEST); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); if (this.veil > 0.995) return; gl.enable(gl.SCISSOR_TEST); gl.scissor(Math.max(0, r[0] - ox), Math.max(0, c.height - (r[3] - oy)), Math.max(0, r[2] - r[0]), Math.max(0, r[3] - r[1]));
-    gl.uniform2f(u.res, c.width, c.height); gl.uniform2f(u.org, ox, oy); gl.uniform2f(u.cell, this.cell[0] * d, this.cell[1] * d); gl.uniform4f(u.box, x * d, y * d, W * d, H * d); gl.uniform4f(u.reg, ...r); gl.uniform1f(u.veil, this.veil); gl.uniform1f(u.gain, this.cell[1] < 8 ? 1.75 : 1.15); gl.uniform1f(u.t, this.t); gl.uniform1f(u.ph, this.ph); gl.uniform1f(u.wind, this.wind); gl.uniform1f(u.ground, this.ground); gl.uniform1f(u.fade, this.fade); gl.uniform3f(u.glow, ...this.glow); gl.uniform1f(u.flash, this.flash); gl.drawArrays(gl.TRIANGLES, 0, 3);
+    const q = [x - H * 0.34, y - H * 0.06, x + W + H * 0.22, floor + H * 0.34].map((v, i) => Math.max(0, Math.min(i % 2 ? this.h : this.w, v))); this.fit(q); if (!this.frame) return; const r = q.map((v) => v * d); const ox = this.frame[0] * d; const oy = this.frame[1] * d; const fw = this.frame[2] * d - ox; const fh = this.frame[3] * d - oy;
+    gl.disable(gl.SCISSOR_TEST); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); if (this.veil > 0.995) return; gl.enable(gl.SCISSOR_TEST); gl.scissor(Math.max(0, r[0] - ox), Math.max(0, fh - (r[3] - oy)), Math.max(0, r[2] - r[0]), Math.max(0, r[3] - r[1]));
+    gl.uniform2f(u.res, fw, fh); gl.uniform2f(u.org, ox, oy); gl.uniform2f(u.cell, this.cell[0] * d, this.cell[1] * d); gl.uniform4f(u.box, x * d, y * d, W * d, H * d); gl.uniform4f(u.reg, ...r); gl.uniform1f(u.veil, this.veil); gl.uniform1f(u.gain, this.cell[1] < 8 ? 1.75 : 1.15); gl.uniform1f(u.t, this.t); gl.uniform1f(u.ph, this.ph); gl.uniform1f(u.wind, this.wind); gl.uniform1f(u.ground, this.ground); gl.uniform1f(u.fade, this.fade); gl.uniform3f(u.glow, ...this.glow); gl.uniform1f(u.flash, this.flash); gl.drawArrays(gl.TRIANGLES, 0, 3);
   }
 }

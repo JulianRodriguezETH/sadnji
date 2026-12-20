@@ -1,6 +1,6 @@
 {
   "name": "sadnji",
-  "version": "0.25.0",
+  "version": "0.25.1",
   "description": "A mixing desk for Claude Code and Codex. Blend both versions of a change with a crossfader, each one tested against the other's tests.",
   "main": "src/main.js",
   "scripts": {

@@ -21,6 +21,7 @@ import { GitHub, REPO, intro } from './core/github.js';
 import { accounts, as, create, KEY } from './core/accounts.js';
 import { Duo } from './core/duo.js';
 import { percent, Queue } from './core/queue.js';
+import { brief as describe } from './core/brief.js';
 import { check, create as online, push, standing } from './core/ship.js';
 import { testCommand } from './core/tests.js';
 import { take } from './core/drop.js';
@@ -155,7 +156,7 @@ handle('mix:save', async (p) => {
 });
 // The queue: a project built from its CLAUDE.md while nobody is looking. The computer stays awake until it is over.
 const queue = new Queue({ file: path.join(app.getPath('userData'), 'queue.json'), treeRoot: trees, env: mineEnv, rules: (root) => law(undefined, root), models: () => ({ ...brain }) }); let awake = null;
-const OWN = ['CLAUDE.md', '.claude/CLAUDE.md', 'AGENTS.md']; const own = () => (project ? OWN.find((f) => existsSync(path.join(project.root, f))) ?? null : null);
+const OWN = ['CLAUDE.md', '.claude/CLAUDE.md', 'AGENTS.md']; const own = () => (project ? OWN.filter((f) => existsSync(path.join(project.root, f))) : []);
 const line = () => { const p = project && queue.of(project.root); return { going: !!queue.going && queue.root === project?.root, elsewhere: !!queue.going && queue.root !== project?.root ? path.basename(queue.root) : null, own: own(), plan: p ? { ...p, text: undefined, root: undefined, percent: percent(p), spent: undefined, rest: undefined } : null }; };
 queue.on('change', () => send('queue', line()));
 queue.on('end', ({ plan, stopped }) => {
@@ -167,13 +168,13 @@ const build = (o) => { queue.start(theRoot(), { cmd: str(o?.cmd ?? '', 2000), le
 handle('q:list', line);
 // A file that was dropped, or the one the project already has. The project is the folder the file is in, when it has one.
 handle('q:open', async (n, o) => {
-  if (queue.going) throw new Error('It is already building. Stop it first.'); let file; let name;
-  if (n === null) { name = own(); if (!name) throw new Error('This project has no CLAUDE.md.'); file = path.join(theRoot(), name); } else {
-    const f = held.get(n); if (!f) throw new Error('That file is gone. Drop it again.'); if (!/\.(md|markdown|mdx|txt)$/i.test(f.name)) throw new Error('Drop a text file, such as CLAUDE.md.'); ({ name, path: file } = f);
+  if (queue.going) throw new Error('It is already building. Stop it first.'); let list;
+  if (typeof n === 'string') { if (!own().includes(n)) throw new Error(`This project has no ${path.basename(str(n, 100))}.`); list = [{ name: path.basename(n), file: path.join(theRoot(), n), dir: path.dirname(path.join(theRoot(), n)) }]; } else {
+    if (!Array.isArray(n) || !n.length || n.length > 3) throw new Error('Drop your CLAUDE.md, your AGENTS.md or both.'); const all = n.map((id) => { const f = held.get(id); if (!f) throw new Error('That file is gone. Drop it again.'); if (!/\.(md|markdown|mdx|txt)$/i.test(f.name)) throw new Error('Drop a text file, such as CLAUDE.md or AGENTS.md.'); return f; }); const f = all[0]; list = all.map((x) => ({ name: x.name, file: x.path, dir: x.original && path.dirname(x.original) }));
     const dir = f.original && path.dirname(f.original); const i = dir && dir !== drops ? await inspect(dir) : null;
     if (i?.ok && i.root !== project?.root && idle()) { for (const p of places.values()) p.skip = p.root; send('project', { project: await openProject(i.root), own: true, links: [] }); } else if (!project && i?.fresh) { bare = dir; return { fresh: path.basename(dir) }; }
   }
-  await queue.open(theRoot(), { name: path.basename(name), text: await readFile(file, 'utf8') }); return build(o);
+  await queue.open(theRoot(), await describe(list)); return build(o);
 });
 handle('q:start', build);
 handle('q:answer', async (list, o) => { if (!Array.isArray(list) || list.length > 6) throw new Error('Bad input'); await queue.answer(theRoot(), list.map((x) => str(x, 2000))); return build(o); });

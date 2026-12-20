@@ -153,7 +153,7 @@ export function demoUsage() {
 // Stands in for the bridge in preload.cjs when there is no desktop app.
 const PARTS = [['The base of the shop, with its tests', 2, 1], ['Products, with photos and prices', 2, 1], ['The cart', 2], ['Paying, and the order by email', 3], ['Search and filters', 2], ['The panel to manage orders', 3], ['Sign in and password reset', 2], ['Ready for phones', 1]];
 let lot = null; const lay = (name) => ({ id: 'demo', name, state: 'going', parts: [], cmd: '', tokens: 0, ms: 0, why: '', branch: null });
-let spot = 'folder'; const chosen = { claude: null, codex: null }; let dark = false; const night = () => ({ going: dark, elsewhere: null, own: 'CLAUDE.md', plan: lot && { ...lot, percent: percent(lot), parts: lot.parts.map((x) => ({ ...x })) } });
+let spot = 'folder'; const chosen = { claude: null, codex: null }; let dark = false; const night = () => ({ going: dark, elsewhere: null, own: ['CLAUDE.md', 'AGENTS.md'], plan: lot && { ...lot, percent: percent(lot), parts: lot.parts.map((x) => ({ ...x })) } });
 export function webApi() {
   const on = { run: () => {}, term: () => {} }; let n = 0; const held = new Map();
   const go = () => {
@@ -189,7 +189,7 @@ export function webApi() {
     },
     hubList: async () => ({ at: null, info: {}, rising: [] }), hubSearch: async (q) => { const w = q.toLowerCase().split(/\s+/); return SHELF.filter((t) => w.some((x) => `${t.name} ${t.does} ${t.in} ${t.repo}`.toLowerCase().includes(x))).sort((a, b) => b.stars - a.stars); },
     termOpen: async ({ kind, tool }) => { const id = `t${++n}`; setTimeout(() => on.term({ id, data: `\x1b[1m${tool ?? kind}\x1b[0m\r\n\x1b[90mThis is the web preview. In the app, a real terminal opens here.\x1b[0m\r\n\r\n$ ${kind === 'tool' ? commandFor(tool) : ''}` }), 60); return id; },
-    onQueue: (f) => { on.queue = f; }, qList: async () => night(), qOpen: async (f) => { lot = lay(f === null ? 'CLAUDE.md' : held.get(f) ?? 'CLAUDE.md'); return go(); }, qStart: async () => go(), qStop: async () => { dark = false; lot.state = 'waiting'; for (const x of lot.parts) if (x.state === 'going') Object.assign(x, { state: 'waiting', step: null, team: null }); return night(); },
+    onQueue: (f) => { on.queue = f; }, qList: async () => night(), qOpen: async (f) => { lot = lay(typeof f === 'string' ? f : f.map((x) => held.get(x)).join(' and ')); return go(); }, qStart: async () => go(), qStop: async () => { dark = false; lot.state = 'waiting'; for (const x of lot.parts) if (x.state === 'going') Object.assign(x, { state: 'waiting', step: null, team: null }); return night(); },
     qAnswer: async () => { lot.ask = null; lot.told = true; return go(); }, qClear: async () => { lot = null; return night(); }, qAccept: async () => night(), qDiff: async () => DIFF.claude, qSave: async () => { throw new Error('This is the web preview. In the app, it would be in your folder now.'); },
     termWrite: (id, d) => on.term({ id, data: d === '\r' ? '\r\n$ ' : d === '\x7f' ? '\b \b' : d }), termResize() {}, termClose() {},
   };
