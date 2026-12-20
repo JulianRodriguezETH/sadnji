@@ -68,7 +68,8 @@ Por la mañana cada tarea tiene su rama, con lo que pasó, cuánto tardó, los t
 - **Si una cuenta se queda sin uso,** la app lee cuándo vuelve, espera, y el agente sigue con lo que ya había escrito. El otro no empieza de nuevo.
 - **Si una tarea falla,** dice por qué y sigue con la otra. Dos seguidas con el mismo problema, como una sesión cerrada, detienen la cola.
 - **Si una prueba que ya tenías desaparece del resultado,** la tarea queda marcada para revisar y dice cuál.
-- **Tú pones el límite:** hasta 3, 5, 10 o todas. Cada tarea cuesta más o menos el doble que con un solo agente.
+- **Se ve por dónde va.** Cuatro pasos arriba dicen qué hace la cola y se encienden a medida que la tarea pasa por ellos. Debajo, qué hace cada agente, el tiempo, los tokens y cuánto falta más o menos.
+- **Tú pones los límites:** parar después de 3, 5, 10 o todas, o cuando pasen 2 u 8 horas (primero termina la que tiene entre manos). **Built by** escoge a los dos agentes o a uno solo. Con los dos, una tarea cuesta más o menos el doble.
 - Cada tarea parte de tu último commit, no de la tarea anterior. Si cierras la app, la que estaba en marcha vuelve a la espera.
 - El equipo no se duerme mientras la cola trabaja, pero si cierras la tapa de un portátil sí.
 

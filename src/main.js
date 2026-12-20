@@ -155,7 +155,7 @@ handle('mix:save', async (p) => {
 });
 // The queue: tasks that get done while nobody is looking. The computer stays awake until it is over.
 const queue = new Queue({ file: path.join(app.getPath('userData'), 'queue.json'), treeRoot: trees, env: mineEnv, rules: (root) => law(undefined, root), models: () => ({ ...brain }) }); let awake = null;
-const line = () => ({ going: !!queue.going, elsewhere: !!queue.going && queue.root !== project?.root, why: queue.why ?? null, items: project ? queue.list(project.root).map(({ learned, root, ...x }) => x) : [] });
+const line = () => ({ going: !!queue.going, elsewhere: !!queue.going && queue.root !== project?.root, why: queue.why ?? null, late: !!queue.late, began: queue.going ? queue.began : null, items: project ? queue.list(project.root).map(({ learned, root, ...x }) => x) : [] });
 queue.on('change', () => send('queue', line()));
 queue.on('end', (stopped) => {
   if (awake !== null) { powerSaveBlocker.stop(awake); awake = null; } if (stopped || testing || w?.isFocused() || !Notification.isSupported()) return;
@@ -164,7 +164,7 @@ queue.on('end', (stopped) => {
 const task = (id) => { const x = queue.get(str(id, 20)); if (x.root !== project?.root) throw new Error('That task belongs to another project.'); return x; };
 handle('q:list', line);
 handle('q:add', async (text) => { if (!project) throw new Error('Open a folder first.'); await queue.add(project.root, str(text, 100_000)); return line(); });
-handle('q:start', (cmd, max) => { if (!project) throw new Error('Open a folder first.'); queue.start(project.root, { cmd: str(cmd, 2000), max: Math.max(1, Math.min(50, Number(max) || 5)) }); awake ??= powerSaveBlocker.start('prevent-app-suspension'); return line(); });
+handle('q:start', (cmd, max, hours, who) => { if (!project) throw new Error('Open a folder first.'); queue.start(project.root, { cmd: str(cmd, 2000), max: Math.max(1, Math.min(50, Number(max) || 5)), hours: Math.max(0, Math.min(24, Number(hours) || 0)), who: ['claude', 'codex'].includes(who) ? who : 'both' }); awake ??= powerSaveBlocker.start('prevent-app-suspension'); return line(); });
 handle('q:stop', async () => { await queue.stop(); return line(); });
 handle('q:remove', async (id) => { task(id); await queue.remove(id); return line(); });
 handle('q:again', async (id) => { task(id); await queue.again(id); return line(); });

@@ -58,3 +58,8 @@ test('what fails is marked, and the same problem twice stops the night', { skip 
   l.env.PATH = path.dirname(process.execPath) + ':/usr/bin:/bin'; await l.q.add(l.root, '- one\n- two\n- three'); l.q.start(l.root, { cmd: 'true' }); await l.q.going; assert.deepEqual(l.q.items.map((y) => y.state), ['check', 'failed', 'failed', 'waiting']); assert.match(l.q.why, /two tasks in a row/); assert.match(l.q.items[1].note, /not installed/);
   await l.q.again(l.q.items[1].id); assert.deepEqual(l.q.items.map((y) => y.title), ['Add a thing', 'two', 'three', 'one']); assert.equal(l.q.items[3].state, 'waiting');
 });
+test('one of them alone, a time limit, and who is doing what', { skip }, async () => {
+  const l = lab(); const steps = new Set(); l.q.on('change', () => l.q.items.forEach((x) => x.team && steps.add(`${x.step} ${Object.keys(x.team)}`))); await l.q.add(l.root, '- Add a thing\n- Add another'); l.q.start(l.root, { cmd: 'true', who: 'codex', max: 1 }); await l.q.going;
+  const [a, b] = l.q.items; assert.equal(a.state, 'done', JSON.stringify(a)); assert.match(a.note, /^Codex's version\. Every test passes\./); assert.equal(a.team, null); assert.equal(b.state, 'waiting'); assert.deepEqual([...new Set(l.calls().map((c) => c.me))], ['codex']); assert.ok(steps.has('0 codex') && steps.has('2 codex'), [...steps].join());
+  await l.q.add(l.root, 'A third'); l.q.start(l.root, { cmd: 'true', who: 'claude', hours: 0.0001 }); await l.q.going; assert.deepEqual(l.q.items.map((x) => x.state), ['done', 'done', 'waiting']); assert.equal(l.q.late, true); assert.throws(() => l.q.start(l.root, { cmd: 'true', who: 'nobody' }), /who builds/);
+});

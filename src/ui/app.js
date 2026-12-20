@@ -612,8 +612,12 @@ pent.onsubmit = (e) => { e.preventDefault(); if (!$('#own').checked) { toast('Co
 // ---------- map and usage ----------
 const nameOf = (cwd) => cwd.split(/[\\/]/).filter(Boolean).pop() || 'unknown';
 const ago = (t) => { const d = Math.floor((Date.now() - t) / 864e5); return d < 1 ? 'today' : d === 1 ? 'yesterday' : `${d} days ago`; };
-async function showUsage() {
-  const v = $('#v-usage'); const u = await api.usage(30); S.bare = !u.sessions.length; stand('usage'); if (S.bare) { v.innerHTML = ''; if (!$('#scene canvas')) { sign($('.plane>div'), 'No sessions', calm.matches); sign($('.plane .low'), 'yet', calm.matches); } return; }
+async function showUsage() { // what was there last time is drawn at once, and it is brought up to date after
+  const draw = (u) => { const k = JSON.stringify(u.sessions); if (S.useKey === k && ($('#v-usage .use') || S.bare)) { S.bare = !u.sessions.length; stand('usage'); return; } S.useKey = k; drawUsage(u); glass($('#v-usage')); };
+  const v = $('#v-usage'); v.classList.remove('still'); if (S.use) { draw(S.use); } const u = await api.usage(30); const again1 = !!S.use; S.use = u; if (S.view !== 'usage') return; if (again1) v.classList.add('still'); const top = v.scrollTop; draw(u); v.scrollTop = top;
+}
+function drawUsage(u) {
+  const v = $('#v-usage'); S.bare = !u.sessions.length; stand('usage'); if (S.bare) { v.innerHTML = ''; if (!$('#scene canvas')) { sign($('.plane>div'), 'No sessions', calm.matches); sign($('.plane .low'), 'yet', calm.matches); } return; }
   const key = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; const days = Array.from({ length: 30 }, (_, i) => { const d = new Date(); d.setDate(d.getDate() - 29 + i); return d; }); const sum = { claude: {}, codex: {} };
   for (const s of u.sessions) for (const [d, n] of Object.entries(s.days)) sum[s.agent][d] = (sum[s.agent][d] ?? 0) + n; const last = [...u.sessions].sort((x, y) => y.last - x.last).slice(0, 30);
   const val = (a) => days.map((d) => sum[a][key(d)] ?? 0); const max = Math.max(1, ...val('claude'), ...val('codex')); const lab = (d) => d.toLocaleDateString('en', { month: 'short', day: 'numeric' });
@@ -634,15 +638,13 @@ function open1(id) {
   if (id === 'dash' && S.only) { S.only = false; if (S.view === 'dash') showDash(); } go(id === 'rack' && S.stems && !S.run ? 'mix' : id); // a mix that is waiting for you comes first
 }
 function go(id) {
-  if (S.view === id) return; $('.toast')?.remove(); const old = S.view && $(`#v-${S.view}`); const next = $(`#v-${id}`); if (S.view === 'mix') closeMix(); S.view = id; document.body.dataset.view = id; stand(id); nerves.show(id === 'rack'); shut(); document.body.style.setProperty('--cam', CAM[id]); bg.style.setProperty('--px', '0px'); bg.style.setProperty('--py', '0px');
+  if (S.view === id) return; $('.toast')?.remove(); const next = $(`#v-${id}`); if (S.view === 'mix') closeMix(); S.view = id; document.body.dataset.view = id; stand(id); nerves.show(id === 'rack'); shut(); document.body.style.setProperty('--cam', CAM[id]); bg.style.setProperty('--px', '0px'); bg.style.setProperty('--py', '0px');
   $$('[data-view]').forEach((b) => (b.dataset.view === (id === 'mix' ? 'rack' : id) ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'))); blobs();
-  const enter = async () => {
-    $$('.out-down').forEach((e) => e.classList.remove('out-down')); $$('.view').forEach((v) => { v.hidden = v !== next; }); ropes.canvas.style.opacity = 1;
-    if (id === 'rack') busy(); if (id === 'terms') band(); if (id === 'rack') { $$('.in-up', next).forEach((e) => replay(e, 'in-up')); ropes.size(); ropes.settle(); ropes.follow(1400); }
-    if (id === 'terms') { $$('.in-up', next).forEach((e) => replay(e, 'in-up')); S.peek = false; hello(); tidy(); alone(); strays(); if (duoEl.hidden) { [...terms.values()].at(-1)?.t.focus(); ship(); } else askBox.focus({ preventScroll: true }); terms.forEach((t) => { t.fit.fit(); replay(t.el, 'in-up'); }); } if (id === 'mix') { $$('.in-up', next).forEach((e) => replay(e, 'in-up')); openMix(); } if (id === 'dash') { $$('.in-up', next).forEach((e) => replay(e, 'in-up')); showDash(); } if (id === 'sec') { $$('.in-up', next).forEach((e) => replay(e, 'in-up')); showSec(); } if (id === 'queue') { $$('.in-up', next).forEach((e) => replay(e, 'in-up')); await later.show(); later.focus(); } if (id === 'usage') await showUsage(); glass(next); rehang(); blobs();
-  };
-  if (!old || calm.matches) { enter(); return; }
-  $$('.glass,.px,.key,.say,.map svg', old).forEach((e) => e.classList.add('out-down')); ropes.canvas.style.opacity = 0; clearTimeout(S.hop); S.hop = setTimeout(enter, 170);
+  // It changes in the same frame as the click. Coming out of hidden is what starts each piece's entrance, so nothing has to be measured.
+  $$('.view').forEach((v) => { v.hidden = v !== next; }); document.body.classList.add('hop'); clearTimeout(S.hop); S.hop = setTimeout(() => document.body.classList.remove('hop'), 420);
+  if (id === 'rack') { busy(); ropes.size(); ropes.settle(); ropes.follow(700); }
+  if (id === 'terms') { band(); S.peek = false; hello(); tidy(); alone(); strays(); if (duoEl.hidden) { [...terms.values()].at(-1)?.t.focus(); ship(); } else askBox.focus({ preventScroll: true }); terms.forEach((t) => t.fit.fit()); }
+  if (id === 'mix') openMix(); if (id === 'dash') showDash(); if (id === 'sec') showSec(); if (id === 'queue') { later.draw(); later.show(); later.focus(); } if (id === 'usage') showUsage(); glass(next); rehang(); blobs();
 }
 $$('[data-view]').forEach((b) => { b.onclick = () => { fx('click'); open1(b.dataset.view); }; });
 addEventListener('keydown', (e) => { if (S.view && (e.metaKey || e.ctrlKey) && e.key >= '1' && e.key <= '6') { e.preventDefault(); open1(['terms', 'rack', 'queue', 'dash', 'sec', 'usage'][e.key - 1]); } if (e.key === 'Escape') shut(); });
@@ -680,7 +682,7 @@ document.fonts.ready.then(() => { blobs(); ropes.follow(600); });
   if (api.web) $('#pick').hidden = true;
   const i = await api.info(); S.agents = i.agents; S.platform = i.platform; document.body.classList.toggle('mac', i.platform === 'darwin'); hello(); Promise.all([api.accList(), api.modelOn(), api.duoPlace()]).then(([x, b, p]) => { S.acc = x; S.brain = b; S.place = p; names1(); leads(); ship(); }).catch(() => {});
   for (const a of ['claude', 'codex']) { mod(a).title = i.agents[a].version ?? ''; if (!i.agents[a].found) $('.now', mod(a)).textContent = 'Not installed on this computer.'; }
-  if (i.project) setProject(i.project); locks(); blobs(); learnTools();
+  if (i.project) setProject(i.project); locks(); blobs(); learnTools(); setTimeout(() => { api.usage(30).then((u) => { S.use ??= u; }).catch(() => {}); }, 2500); // read before it is asked for
 })();
 if (api.web || api.test) window.__t = { fig, S, ropes, onRun };
 

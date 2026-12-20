@@ -68,7 +68,8 @@ In the morning every task has its own branch, with what happened, how long it to
 - **If an account runs out of usage,** the app reads when it comes back, waits, and the agent carries on with what it had written. The other one does not start over.
 - **If a task fails,** it says why and goes on with the next. Two in a row with the same problem, such as a lost sign-in, stop the queue.
 - **If a test you already had is gone from the result,** the task is marked to look at and says which one.
-- **You set a limit:** up to 3, 5, 10 or all of them. Each task costs about twice what one agent would spend.
+- **You can see where it is.** Four steps along the top say what the queue does, and light up as the task goes through them. Below, what each agent is doing, the time, the tokens and about how long is left.
+- **You set the limits:** stop after 3, 5, 10 or all of them, or when 2 or 8 hours have gone by (the task in hand is finished first). **Built by** chooses both agents or only one. With both, a task costs about twice what one would spend.
 - Every task starts from your last commit, not from the task before it. If you quit the app, the one it was working on goes back to waiting.
 - Your computer stays awake while the queue works, but closing the lid of a laptop still puts it to sleep.
 

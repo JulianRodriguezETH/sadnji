@@ -36,18 +36,21 @@ function fit(el) {
 // Big panes do not filter the screen again on every frame. Behind each one hangs a
 // copy of the wallpaper, already soft and a little magnified, lined up with the real one.
 // It looks like thick glass and costs the same as a still picture.
-const panes = new Set(); const seen = new ResizeObserver((es) => { for (const e of es) hang(e.target); });
-export function hang(el) {
+const panes = new Set(); const seen = new ResizeObserver((es) => { all(es.map((e) => e.target)); });
+function measure(el) {
   if (!el.isConnected) { panes.delete(el); seen.unobserve(el); return; } const i = el.back; if (!el.offsetWidth) return; let x = 0; let y = 0;
   for (let e = el; e; e = e.offsetParent) { x += e.offsetLeft + (e === el ? 0 : e.clientLeft); y += e.offsetTop + (e === el ? 0 : e.clientTop); if (e !== el) { x -= e.scrollLeft; y -= e.scrollTop; } if (getComputedStyle(e).position === 'fixed') break; }
-  i.style.cssText = `left:${-x - innerWidth * 0.03}px;top:${-y - innerHeight * 0.03}px;width:${innerWidth * 1.06}px;height:${innerHeight * 1.06}px`;
+  return () => { i.style.cssText = `left:${-x - innerWidth * 0.03}px;top:${-y - innerHeight * 0.03}px;width:${innerWidth * 1.06}px;height:${innerHeight * 1.06}px`; };
 }
-export const rehang = () => panes.forEach(hang);
+export const hang = (el) => measure(el)?.();
+const all = (els) => [...els].map(measure).forEach((f) => f?.()); // everything is measured first and moved after, so the page is laid out once
+export const rehang = () => all(panes);
 addEventListener('resize', rehang);
 
 export function glass(root = document) {
+  const added = [];
   for (const el of [root, ...root.querySelectorAll('.glass,.px')]) {
-    if (el.matches?.('.glass') && !el.back) { const b = document.createElement('i'); b.className = 'back'; b.innerHTML = '<i></i>'; b.setAttribute('aria-hidden', 'true'); el.prepend(b); el.back = b.firstChild; panes.add(el); seen.observe(el); hang(el); }
+    if (el.matches?.('.glass') && !el.back) { const b = document.createElement('i'); b.className = 'back'; b.innerHTML = '<i></i>'; b.setAttribute('aria-hidden', 'true'); el.prepend(b); el.back = b.firstChild; panes.add(el); seen.observe(el); added.push(el); }
     else if (can && el.matches?.('.px') && !el.lensOn) { el.lensOn = true; watch.observe(el); }
-  }
+  } all(added);
 }
