@@ -20,6 +20,8 @@ La carpeta de arriba a la derecha sigue el trabajo. Si Claude o Codex, en su pro
 
 Una conversación no se sale de la app: la flecha izquierda de Claude Code, que la manda a segundo plano, aquí está apagada. Si ya tienes una afuera, **Bring back** la trae con todo lo que se habló.
 
+Mueve una ventana por su encabezado y cámbiale el tamaño desde la esquina. Se queda donde la pongas; **Tidy** las vuelve a ordenar todas.
+
 Arrastra o pega una imagen o un archivo y lo ves ahí mismo, en miniatura; haz clic para verlo grande. Los dos reciben una copia, así que tu original no cambia. En una terminal de Claude sola, al pasar el mouse por `[Image #3]` se ve la imagen.
 
 - **Tu carpeta es donde se construye.** Trabajan en el proyecto mismo, por turnos, así que ves cada cambio en el momento. Lo que tenías a medias recibe antes su propio commit, y cada turno después es otro commit.

@@ -20,6 +20,8 @@ The folder at the top right follows the work. If Claude or Codex, in a window of
 
 A conversation stays inside the app: the left arrow of Claude Code, which sends it to the background, is off here. If you already have one outside, **Bring back** brings it in with everything that was said.
 
+Move a window by its header and make it bigger from its corner. It stays where you put it; **Tidy** puts them all back in order.
+
 Drop or paste a picture or a file and you see it right there; click to see it big. Both get a copy, so your original stays as it was. In a terminal with Claude alone, point at `[Image #3]` and the picture comes up.
 
 - **Your folder is where things get built.** They work in the project itself, taking turns, so you see every change as it happens. What you had half done gets a commit of its own first, and every turn after that is a commit too.
