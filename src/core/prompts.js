@@ -230,8 +230,8 @@ If nothing is missing, answer exactly: NOTHING MISSING
 If something is, answer only with the parts that are missing, at most 6, in the language of the file and in this shape:
 ${SHAPE}`;
 
-export const piece = ({ title, what, n, of, name, text, before, after, cmd, again, out }) => `${title}
+export const piece = ({ title, what, n, of, name, text, before, after, cmd, again, half, out }) => `${title}
 ${what ? `\n${what}\n` : ''}
-This is part ${n} of ${of} of a project, and the current directory has the parts before it.${before.length ? ` Done already: ${before.join('; ')}.` : ''}${after.length ? ` Others come after this one, so leave them for later: ${after.join('; ')}.` : ''} Build all of this part and only this part.${text ? `\n\nThe file that describes the whole project, so that this part fits in it:\n${brief(name, text)}` : ''}
+This is part ${n} of ${of} of a project, and the current directory has the parts before it.${before.length ? ` Done already: ${before.join('; ')}.` : ''}${after.length ? ` Others come after this one, so leave them for later: ${after.join('; ')}.` : ''} Build all of this part and only this part, with tests for what it has to do, in their own files and set up the way the project already does it. Test behaviour that matters, also the awkward cases.${text ? `\n\nThe file that describes the whole project, so that this part fits in it:\n${brief(name, text)}` : ''}
 
-The tests run with: ${cmd}${again ? '\nA first version of this part is already in the current directory and that command does not pass. Find out why and fix it.' : ''}${again && out ? `\nThis is what it printed:\n<output>\n${out.replace(/<\/?output>/gi, '')}\n</output>` : ''}`;
+The tests run with: ${cmd}${half ? '\nSomeone else began this part and had to stop. What they wrote is already in the current directory: look at it, and finish it.' : ''}${again ? '\nA first version of this part is already in the current directory and that command does not pass. Find out why and fix it.' : ''}${again && out ? `\nThis is what it printed:\n<output>\n${out.replace(/<\/?output>/gi, '')}\n</output>` : ''}`;

@@ -17,9 +17,9 @@ const win = process.platform === 'win32';
 
 /** One run of a patch. Emits 'event' with plain objects the interface can draw. */
 export class Run extends EventEmitter {
-  constructor({ project, base, prompt, cables, rounds, testCmd, treeRoot, env = process.env, rules = [], models = {} }) {
+  constructor({ project, base, effort, lone, relay, prompt, cables, rounds, testCmd, treeRoot, env = process.env, rules = [], models = {} }) {
     super();
-    Object.assign(this, { project, base, prompt, testCmd, treeRoot, env, rules, models });
+    Object.assign(this, { project, base, effort, lone, relay, prompt, testCmd, treeRoot, env, rules, models });
     this.id = randomBytes(4).toString('hex');
     this.plan = plan(cables, { rounds });
     this.kids = new Set();
@@ -161,7 +161,7 @@ export class Run extends EventEmitter {
     if (this.stopped) throw new Error('Stopped');
     const key = `${agent}:${lane}`;
     const before = this.sessions[key];
-    const { bin, args } = command(agent, { role, session: fresh ? undefined : this.sessions[key], allow: this.allow, dirs: this.dirs, images, model: this.models?.[agent] });
+    const { bin, args } = command(agent, { role, session: fresh ? undefined : this.sessions[key], allow: this.allow, dirs: this.dirs, images, model: this.models?.[agent], effort: this.effort, lone: this.lone });
     this.say({ type: 'begin', agent, lane, verb });
     let last = '';
     let end = null;
@@ -198,6 +198,9 @@ export class Run extends EventEmitter {
     if (hung) throw new Error(`${NAMES[agent]} said nothing for ${Math.max(1, Math.round(hung / 60_000))} min, so it was stopped.`);
     if (!ok) {
       const why = end?.error || err.trim().split('\n').pop() || bad || ''; const until = this.waits && !this.held && tries < 20 && resumes(why, Date.now(), this.patience.margin);
+      if (until && this.relay && role === 'write') { // out of usage, and someone else is free: what is written so far is handed over
+        const dir = this.where(lane); if ((await G.diff(dir, this.repo.head)).files.length) this.left = (await G.git(dir, ...await G.signer(dir), 'commit-tree', await G.writeTree(dir), '-p', this.repo.head, '-m', this.title)).trim(); this.relayed = until; throw new Error('Handed over');
+      }
       if (until) { // out of usage: sleep until it is back, then carry on in the same folder
         this.say({ type: 'limit', agent, until }); await this.nap(until); this.say({ type: 'limit', agent, until: null }); this.sessions[key] = before;
         return this.ask(agent, lane, verb, role, worked && role === 'write' && !tries ? P.back(prompt) : prompt, { fresh, images, tries: tries + 1 });

@@ -156,7 +156,7 @@ handle('mix:save', async (p) => {
 // The queue: a project built from its CLAUDE.md while nobody is looking. The computer stays awake until it is over.
 const queue = new Queue({ file: path.join(app.getPath('userData'), 'queue.json'), treeRoot: trees, env: mineEnv, rules: (root) => law(undefined, root), models: () => ({ ...brain }) }); let awake = null;
 const OWN = ['CLAUDE.md', '.claude/CLAUDE.md', 'AGENTS.md']; const own = () => (project ? OWN.find((f) => existsSync(path.join(project.root, f))) ?? null : null);
-const line = () => { const p = project && queue.of(project.root); return { going: !!queue.going && queue.root === project?.root, elsewhere: !!queue.going && queue.root !== project?.root ? path.basename(queue.root) : null, own: own(), plan: p ? { ...p, text: undefined, root: undefined, percent: percent(p), parts: p.parts.map(({ learned, ...x }) => x) } : null }; };
+const line = () => { const p = project && queue.of(project.root); return { going: !!queue.going && queue.root === project?.root, elsewhere: !!queue.going && queue.root !== project?.root ? path.basename(queue.root) : null, own: own(), plan: p ? { ...p, text: undefined, root: undefined, percent: percent(p), spent: undefined, rest: undefined } : null }; };
 queue.on('change', () => send('queue', line()));
 queue.on('end', ({ plan, stopped }) => {
   if (awake !== null) { powerSaveBlocker.stop(awake); awake = null; } if (stopped || testing || w?.isFocused() || !Notification.isSupported()) return;
@@ -182,7 +182,7 @@ handle('q:clear', async () => { await queue.clear(theRoot()); return line(); });
 handle('q:accept', async (o) => { await queue.accept(theRoot()); return build(o); });
 handle('q:diff', (id) => queue.diff(theRoot(), str(id, 20)));
 handle('q:save', async () => {
-  const p = queue.of(theRoot()); if (!p?.branch || queue.busy(p)) throw new Error('There is nothing to save yet.'); const learned = p.parts.flatMap((x) => x.learned ?? []); const b = await merge(p.root, p.branch, learned); for (const x of p.parts) delete x.learned; Object.assign(p, { branch: null, saved: true }); await queue.tell(); return b;
+  const p = queue.of(theRoot()); if (!p?.branch || queue.busy(p)) throw new Error('There is nothing to save yet.'); const b = await merge(p.root, p.branch); Object.assign(p, { branch: null, saved: true }); await queue.tell(); return b;
 });
 handle('discard', drop);
 // Security: scanners read a clean copy of the last commit, never the user's folder.

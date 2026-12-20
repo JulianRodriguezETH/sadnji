@@ -7,20 +7,20 @@ import { named } from './models.js';
 const SESSION = /^[A-Za-z0-9][A-Za-z0-9-]{7,63}$/;
 
 /** role: 'write' may edit files in its worktree, 'read' may only look. */
-export function command(agent, { role, session, allow, dirs = [], images = [], model } = {}) {
+export function command(agent, { role, session, allow, dirs = [], images = [], model, effort, lone } = {}) {
   if (session && !SESSION.test(session)) throw new Error('Bad session id');
   const which = named(model) ? ['--model', model] : [];
   if (agent === 'claude') {
     const args = ['-p', '--output-format', 'stream-json', '--verbose', ...which];
     if (role === 'read') args.push('--tools', 'Read,Grep,Glob', '--strict-mcp-config'); // no MCP servers: fewer tokens, nothing to act with
-    else args.push('--permission-mode', 'acceptEdits');
+    else { args.push('--permission-mode', 'acceptEdits'); if (lone) args.push('--strict-mcp-config'); } // nobody is there to allow a connector, and their descriptions cost tokens in every message
     if (role !== 'read' && allow?.length) args.push('--allowedTools', ...allow.map((b) => { if (!/^[a-z][a-z-]{1,30}$/.test(b)) throw new Error('Bad tool'); return `Bash(${b}:*)`; }));
     for (const d of dirs) args.push('--add-dir', d); // the copies of what the user dropped
     if (session) args.push('--resume', session);
     return { bin: 'claude', args };
   }
   if (agent === 'codex') {
-    const args = ['exec', '--json', '--sandbox', role === 'read' ? 'read-only' : 'workspace-write', ...which];
+    const args = ['exec', '--json', '--sandbox', role === 'read' ? 'read-only' : 'workspace-write', ...which, ...(['low', 'medium', 'high'].includes(effort) ? ['-c', `model_reasoning_effort="${effort}"`] : [])];
     if (session) args.push('resume', session);
     for (const i of images) { if (!i.includes(',')) args.push(`--image=${i}`); } // it splits on commas. The path is in the message too
     args.push('-');

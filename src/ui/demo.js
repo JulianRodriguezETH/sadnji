@@ -156,13 +156,13 @@ let lot = null; const lay = (name) => ({ id: 'demo', name, state: 'going', parts
 let spot = 'folder'; const chosen = { claude: null, codex: null }; let dark = false; const night = () => ({ going: dark, elsewhere: null, own: 'CLAUDE.md', plan: lot && { ...lot, percent: percent(lot), parts: lot.parts.map((x) => ({ ...x })) } });
 export function webApi() {
   const on = { run: () => {}, term: () => {} }; let n = 0; const held = new Map();
-  const go = ({ who = 'both' } = {}) => {
-    dark = true; lot.state = 'going'; const p = lot; const team = who === 'both' ? ['claude', 'codex'] : [who]; const at = { claude: ['read CLAUDE.md', 'edit cart.js', 'run npm test'], codex: ['read cart.js', 'run npm test', 'edit cart.test.js'] }; const off = () => !dark || lot !== p; const tell = () => on.queue(night());
+  const go = () => {
+    dark = true; lot.state = 'going'; const p = lot; const at = { claude: ['read CLAUDE.md', 'edit cart.js', 'run npm test'], codex: ['read cart.js', 'run npm test', 'edit cart.test.js'] }; const off = () => !dark || lot !== p; const tell = () => on.queue(night());
     (async () => {
       if (!p.parts.length) { p.now = `Claude is reading ${p.name}`; tell(); await wait(2600); if (off()) return; p.now = ''; if (!p.told && /short/i.test(p.name)) { p.ask = { why: 'It says what you want, but not who it is for or what it has to do first.', list: [{ q: 'Who is going to use it?', options: ['Customers, from their phone', 'Only my team', 'Anyone, without an account'] }, { q: 'What does it need to do on the first day?', options: ['Show the products and take orders', 'Only show the products'] }, { q: 'How will people pay?', options: ['With a card, on the site', 'By bank transfer', 'In person'] }] }; p.state = 'waiting'; dark = false; tell(); return; } p.parts = PARTS.map(([title, size, was], i) => ({ id: `p${i}`, title, size, what: 'What it has to include, and what must work at the end.', state: was ? 'done' : 'waiting', was: !!was })); tell(); await wait(900); }
       for (let x; !off() && (x = p.parts.find((y) => y.state === 'waiting'));) {
-        const t0 = Date.now(); for (let k = 0; k < 6; k++) { Object.assign(x, { state: 'going', at: t0, acts: k * 14, step: k < 4 ? 0 : k - 3, tokens: 9000 * (k + 1), now: k < 4 ? (who === 'both' ? 'Both are building it' : `${who === 'claude' ? 'Claude' : 'Codex'} is building it`) : 'Looking for the best mix', team: Object.fromEntries(team.map((a) => [a, { is: k < 4 ? 'on' : 'done', at: k < 4 ? at[a][k % 3] : '' }])) }); tell(); await wait(650); if (off()) return; }
-        Object.assign(x, { state: 'done', now: '', note: 'The mix of both passes every test.', tip: x.id, step: null, team: null, ms: Date.now() - t0 }); p.tokens += x.tokens; p.branch = 'sadnji/project-demo'; tell(); await wait(250);
+        const t0 = Date.now(); const a = p.parts.indexOf(x) % 2 ? 'codex' : 'claude'; for (let k = 0; k < 6; k++) { Object.assign(x, { state: 'going', at: t0, acts: k * 14, step: k < 4 ? 0 : 2, tokens: 9000 * (k + 1), now: k < 4 ? `${a === 'claude' ? 'Claude' : 'Codex'} is building it` : 'Testing it', team: { [a]: { is: k < 4 ? 'on' : 'done', at: k < 4 ? at[a][k % 3] : '' } } }); tell(); await wait(650); if (off()) return; }
+        Object.assign(x, { state: 'done', now: '', note: `Built by ${a === 'claude' ? 'Claude' : 'Codex'}. Every test passes.`, tip: x.id, step: null, team: null, ms: Date.now() - t0 }); p.tokens += x.tokens; p.branch = 'sadnji/project-demo'; tell(); await wait(250);
       } if (off()) return; p.state = 'done'; dark = false; tell();
     })(); return night();
   };
@@ -189,8 +189,8 @@ export function webApi() {
     },
     hubList: async () => ({ at: null, info: {}, rising: [] }), hubSearch: async (q) => { const w = q.toLowerCase().split(/\s+/); return SHELF.filter((t) => w.some((x) => `${t.name} ${t.does} ${t.in} ${t.repo}`.toLowerCase().includes(x))).sort((a, b) => b.stars - a.stars); },
     termOpen: async ({ kind, tool }) => { const id = `t${++n}`; setTimeout(() => on.term({ id, data: `\x1b[1m${tool ?? kind}\x1b[0m\r\n\x1b[90mThis is the web preview. In the app, a real terminal opens here.\x1b[0m\r\n\r\n$ ${kind === 'tool' ? commandFor(tool) : ''}` }), 60); return id; },
-    onQueue: (f) => { on.queue = f; }, qList: async () => night(), qOpen: async (f) => { lot = lay(f === null ? 'CLAUDE.md' : held.get(f) ?? 'CLAUDE.md'); return go(); }, qStart: async (o) => go(o), qStop: async () => { dark = false; lot.state = 'waiting'; for (const x of lot.parts) if (x.state === 'going') Object.assign(x, { state: 'waiting', step: null, team: null }); return night(); },
-    qAnswer: async (_l, o) => { lot.ask = null; lot.told = true; return go(o); }, qClear: async () => { lot = null; return night(); }, qAccept: async () => night(), qDiff: async () => DIFF.claude, qSave: async () => { throw new Error('This is the web preview. In the app, it would be in your folder now.'); },
+    onQueue: (f) => { on.queue = f; }, qList: async () => night(), qOpen: async (f) => { lot = lay(f === null ? 'CLAUDE.md' : held.get(f) ?? 'CLAUDE.md'); return go(); }, qStart: async () => go(), qStop: async () => { dark = false; lot.state = 'waiting'; for (const x of lot.parts) if (x.state === 'going') Object.assign(x, { state: 'waiting', step: null, team: null }); return night(); },
+    qAnswer: async () => { lot.ask = null; lot.told = true; return go(); }, qClear: async () => { lot = null; return night(); }, qAccept: async () => night(), qDiff: async () => DIFF.claude, qSave: async () => { throw new Error('This is the web preview. In the app, it would be in your folder now.'); },
     termWrite: (id, d) => on.term({ id, data: d === '\r' ? '\r\n$ ' : d === '\x7f' ? '\b \b' : d }), termResize() {}, termClose() {},
   };
 }

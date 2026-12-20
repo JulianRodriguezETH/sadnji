@@ -52,7 +52,7 @@ export function queueView({ api, $, $$, esc, clean, toast, speak, fx, getCmd, re
     one.innerHTML = `<h3>${esc(x.title)}</h3>${x.state === 'going' ? '' : x.note ? `<p>${esc(x.note)}</p>` : ''}
       ${x.state === 'going' && x.team ? `<ul class="team">${Object.entries(x.team).map(([a, t]) => `<li class="${a} ${t.is}"><i></i><b>${NAMES[a]}</b><span>${esc(t.is === 'on' && t.at ? t.at : x.step > 0 && t.is === 'on' ? IS.done : IS[t.is] ?? '')}</span></li>`).join('')}</ul>` : ''}
       ${!q.going && x.state === 'check' ? `<div class="row"><button class="key" data-q="again"${busy ? ' disabled' : ''}>Try again</button><button class="key soft" data-q="accept"${busy ? ' disabled' : ''}>Use it as it is</button></div>` : ''}
-      ${x.what ? `<p class="brief">${esc(x.what)}</p>` : ''}${x.rulings?.length ? `<ul class="laws">${x.rulings.map((r) => `<li class="${r.judge}"><b class="${r.keep ? '' : 'out'}">${r.keep ? 'Counts' : 'Dropped'}</b>${esc(r.name)}${r.why ? `<em>${esc(r.why)}</em>` : ''}</li>`).join('')}</ul>` : ''}${x.tip && x.state !== 'going' ? (diff ? `<pre>${paint(diff)}</pre>` : '<button class="code1" data-code>See the code</button>') : ''}`;
+      ${x.what ? `<p class="brief">${esc(x.what)}</p>` : ''}${x.tip && x.state !== 'going' ? (diff ? `<pre>${paint(diff)}</pre>` : '<button class="code1" data-code>See the code</button>') : ''}`;
     one.scrollTop = same ? top : 0; $$('[data-q]', one).forEach((b) => { b.onclick = () => act(() => (b.dataset.q === 'again' ? api.qStart(how()) : api.qAccept(how()))); }); tick();
 const c = $('[data-code]', one); if (c) c.onclick = () => { fx('click'); api.qDiff(x.id).then((t) => { texts.set(x.tip, t); detail(); }).catch((e) => toast(esc(clean(e)))); };
   }
