@@ -59,19 +59,23 @@ This takes two short calls, plus one for each fix, and only when no blend passes
 
 ## The queue
 
-Leave a list of tasks and go to sleep. Paste it as points and each one becomes a task. The app takes them one by one: both agents build it, the best mix is found, contradictions are settled and your tests run. Nothing in your folder moves.
+Leave them a whole project. Drop its `CLAUDE.md` and a bar of lava shows how much of it is done, up to 100%.
 
-![The queue, with two tasks ready and one being built](docs/queue.jpg)
+![The bar of lava at 67%, with six of the parts of a project](docs/queue.jpg)
 
-In the morning every task has its own branch, with what happened, how long it took, how many tokens it used, the rulings and the code. **Save to my folder** merges it, **Discard** deletes the branch.
+1. **They read the file.** If it says too little to build something well structured, nothing is built yet: it tells you what is missing and asks, with suggested answers. What you answer goes along with the file.
+2. **It becomes parts,** in order and with their size. What your project already has counts as done, so the bar starts where the project is.
+3. **Both agents build each part** on top of the one before. The best mix is found, contradictions are settled and the tests run. A part that does not pass gets a second go, and if it still fails it waits for you.
+4. **Before saying 100, the file is read once more** against what was built. What is missing becomes another part.
 
-- **If an account runs out of usage,** the app reads when it comes back, waits, and the agent carries on with what it had written. The other one does not start over.
-- **If a task fails,** it says why and goes on with the next. Two in a row with the same problem, such as a lost sign-in, stop the queue.
-- **If a test you already had is gone from the result,** the task is marked to look at and says which one.
-- **You can see where it is.** Four steps along the top say what the queue does, and light up as the task goes through them. Below, what each agent is doing, the time, the tokens and about how long is left.
-- **You set the limits:** stop after 3, 5, 10 or all of them, or when 2 or 8 hours have gone by (the task in hand is finished first). **Built by** chooses both agents or only one. With both, a task costs about twice what one would spend.
-- Every task starts from your last commit, not from the task before it. If you quit the app, the one it was working on goes back to waiting.
-- Your computer stays awake while the queue works, but closing the lid of a laptop still puts it to sleep.
+Nothing in your folder moves. It all grows on one branch until you press **Save to my folder**, which you can also do halfway. **Discard** deletes the branch.
+
+- **The percentage is the parts that are done,** weighed by size, and it moves inside a part as the agents work. Only a project that is finished and checked gets to 100.
+- **How it is tested and installed is worked out from the file.** In a project without tests, the first part sets them up.
+- **If an account runs out of usage,** the app reads when it comes back, waits, and the agent carries on with what it had written.
+- You can stop at any moment or quit the app: the finished parts stay, and **Continue** goes on from there.
+- A whole project can use a lot of your plan. Each part costs about twice what one agent would spend.
+- Your computer stays awake while it builds, but closing the lid of a laptop still puts it to sleep.
 
 ## The dashboard
 

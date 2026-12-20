@@ -59,19 +59,23 @@ Gasta dos llamadas cortas, más una por cada arreglo, y solo cuando ninguna mezc
 
 ## La cola
 
-Dejas una lista de tareas y te vas a dormir. Si la pegas en puntos, cada punto es una tarea. La app las toma una por una: los dos construyen, se busca la mejor mezcla, se resuelven las contradicciones y se corren tus pruebas. En tu carpeta no se mueve nada.
+Déjales un proyecto entero. Arrastra su `CLAUDE.md` y una barra de lava muestra cuánto va hecho, hasta llegar a 100%.
 
-![La cola, con dos tareas listas y otra en marcha](docs/queue.jpg)
+![La barra de lava en 67%, con las partes de un proyecto](docs/queue.jpg)
 
-Por la mañana cada tarea tiene su rama, con lo que pasó, cuánto tardó, los tokens que usó, las decisiones y el código. **Save to my folder** la une y **Discard** borra la rama.
+1. **Leen el archivo.** Si dice muy poco para construir algo bien estructurado, no se construye nada todavía: te dice qué falta y te pregunta, con respuestas sugeridas. Lo que respondas va junto con el archivo.
+2. **Se divide en partes,** en orden y con su tamaño. Lo que tu proyecto ya tiene cuenta como hecho, así que la barra empieza donde va el proyecto.
+3. **Los dos agentes construyen cada parte** encima de la anterior. Se busca la mejor mezcla, se resuelven las contradicciones y se corren las pruebas. Una parte que no pasa tiene un segundo intento, y si sigue fallando te espera.
+4. **Antes de decir 100, se lee el archivo otra vez** contra lo construido. Lo que falte se vuelve otra parte.
 
-- **Si una cuenta se queda sin uso,** la app lee cuándo vuelve, espera, y el agente sigue con lo que ya había escrito. El otro no empieza de nuevo.
-- **Si una tarea falla,** dice por qué y sigue con la otra. Dos seguidas con el mismo problema, como una sesión cerrada, detienen la cola.
-- **Si una prueba que ya tenías desaparece del resultado,** la tarea queda marcada para revisar y dice cuál.
-- **Se ve por dónde va.** Cuatro pasos arriba dicen qué hace la cola y se encienden a medida que la tarea pasa por ellos. Debajo, qué hace cada agente, el tiempo, los tokens y cuánto falta más o menos.
-- **Tú pones los límites:** parar después de 3, 5, 10 o todas, o cuando pasen 2 u 8 horas (primero termina la que tiene entre manos). **Built by** escoge a los dos agentes o a uno solo. Con los dos, una tarea cuesta más o menos el doble.
-- Cada tarea parte de tu último commit, no de la tarea anterior. Si cierras la app, la que estaba en marcha vuelve a la espera.
-- El equipo no se duerme mientras la cola trabaja, pero si cierras la tapa de un portátil sí.
+En tu carpeta no se mueve nada. Todo crece en una rama hasta que pulsas **Save to my folder**, que también sirve a mitad de camino. **Discard** borra la rama.
+
+- **El porcentaje son las partes terminadas,** según su tamaño, y se mueve dentro de cada parte mientras trabajan. Solo un proyecto terminado y revisado llega a 100.
+- **Cómo se prueba y se instala sale del archivo.** Si el proyecto no tiene pruebas, la primera parte las monta.
+- **Si una cuenta se queda sin uso,** la app lee cuándo vuelve, espera, y el agente sigue con lo que ya había escrito.
+- Puedes parar en cualquier momento o cerrar la app: las partes terminadas quedan, y **Continue** sigue desde ahí.
+- Un proyecto entero puede gastar mucho de tu plan. Cada parte cuesta más o menos el doble que con un solo agente.
+- El equipo no se duerme mientras construye, pero si cierras la tapa de un portátil sí.
 
 ## El tablero
 

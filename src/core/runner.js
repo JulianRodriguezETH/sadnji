@@ -17,9 +17,9 @@ const win = process.platform === 'win32';
 
 /** One run of a patch. Emits 'event' with plain objects the interface can draw. */
 export class Run extends EventEmitter {
-  constructor({ project, prompt, cables, rounds, testCmd, treeRoot, env = process.env, rules = [], models = {} }) {
+  constructor({ project, base, prompt, cables, rounds, testCmd, treeRoot, env = process.env, rules = [], models = {} }) {
     super();
-    Object.assign(this, { project, prompt, testCmd, treeRoot, env, rules, models });
+    Object.assign(this, { project, base, prompt, testCmd, treeRoot, env, rules, models });
     this.id = randomBytes(4).toString('hex');
     this.plan = plan(cables, { rounds });
     this.kids = new Set();
@@ -42,6 +42,7 @@ export class Run extends EventEmitter {
       if (tests && !this.testCmd?.trim()) throw new Error('Type a test command in the Test module, or unplug it.');
       const repo = await G.inspect(this.project);
       if (!repo.ok) throw new Error(repo.error);
+      if (this.base) repo.head = this.base; // on top of something that is not in the user's folder yet
       this.repo = repo;
       this.say({ type: 'run', mode: p.mode, say: p.say });
       if (repo.dirty) this.say({ type: 'note', text: `${repo.dirty} uncommitted ${repo.dirty === 1 ? 'file is' : 'files are'} not part of this run. The agents start from your last commit.` });
@@ -288,7 +289,7 @@ export class Run extends EventEmitter {
   // ---- results ----
   get title() { return this.prompt.trim().split('\n')[0].slice(0, 70); }
   get branch() {
-    const slug = this.prompt.toLowerCase().normalize('NFD').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 32).replace(/-$/, '') || 'change';
+    const slug = this.title.toLowerCase().normalize('NFD').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 32).replace(/-$/, '') || 'change';
     return `sadnji/${slug}-${this.id}`;
   }
 

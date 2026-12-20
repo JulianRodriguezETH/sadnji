@@ -3,7 +3,7 @@
 import { plan } from '../core/plan.js';
 import { defaults, options } from '../core/fader.js';
 import { SHELF, commandFor } from '../core/tools.js';
-import { split } from '../core/split.js';
+import { percent } from '../core/percent.js';
 
 const DIFF = {
   claude: `diff --git a/src/auth/login.js b/src/auth/login.js
@@ -151,19 +151,26 @@ export function demoUsage() {
 }
 
 // Stands in for the bridge in preload.cjs when there is no desktop app.
-const jobs = [
-  { id: 'j-a', title: 'Add rate limiting to the login endpoint', text: 'Add rate limiting to the login endpoint', state: 'done', note: 'The mix of both passes every test.', branch: 'sadnji/add-rate-limiting-5f1c', ms: 412_000, tokens: 168_000 },
-  { id: 'j-b', title: 'Read prices such as $15 and $1.50', text: 'Read prices such as $15 and $1.50', state: 'done', note: 'They disagreed on 2 points. Settled, and every test passes. It waited 94 min for more usage.', branch: 'sadnji/read-prices-9a20', ms: 5_890_000, tokens: 131_000, rulings: [{ name: 'refuses $15 without cents', keep: false, judge: 'codex', why: 'The task gives $15 as an example of a price.' }, { name: 'refuses words', keep: true, judge: 'codex', why: 'A word is not a price, and silence would hide the mistake.' }], diff: "diff --git a/price.js b/price.js\nnew file mode 100644\n--- /dev/null\n+++ b/price.js\n@@ -0,0 +1,5 @@\n+export function price(text) {\n+  const n = Number(text.replace('$', ''));\n+  if (Number.isNaN(n)) throw new Error('Not a price');\n+  return n;\n+}" },
-  { id: 'j-c', title: 'Export the orders as a CSV file', text: 'Export the orders as a CSV file', state: 'waiting' }, { id: 'j-d', title: 'Let people sign out of every device', text: 'Let people sign out of every device', state: 'waiting' },
-];
-let spot = 'folder'; const chosen = { claude: null, codex: null }; let dark = false; const night = () => ({ going: dark, late: false, items: jobs.map(({ diff, ...x }) => ({ ...x })) });
+const PARTS = [['The base of the shop, with its tests', 2, 1], ['Products, with photos and prices', 2, 1], ['The cart', 2], ['Paying, and the order by email', 3], ['Search and filters', 2], ['The panel to manage orders', 3], ['Sign in and password reset', 2], ['Ready for phones', 1]];
+let lot = null; const lay = (name) => ({ id: 'demo', name, state: 'going', parts: [], cmd: '', tokens: 0, ms: 0, why: '', branch: null });
+let spot = 'folder'; const chosen = { claude: null, codex: null }; let dark = false; const night = () => ({ going: dark, elsewhere: null, own: 'CLAUDE.md', plan: lot && { ...lot, percent: percent(lot), parts: lot.parts.map((x) => ({ ...x })) } });
 export function webApi() {
-  const on = { run: () => {}, term: () => {} }; let n = 0;
+  const on = { run: () => {}, term: () => {} }; let n = 0; const held = new Map();
+  const go = ({ who = 'both' } = {}) => {
+    dark = true; lot.state = 'going'; const p = lot; const team = who === 'both' ? ['claude', 'codex'] : [who]; const at = { claude: ['read CLAUDE.md', 'edit cart.js', 'run npm test'], codex: ['read cart.js', 'run npm test', 'edit cart.test.js'] }; const off = () => !dark || lot !== p; const tell = () => on.queue(night());
+    (async () => {
+      if (!p.parts.length) { p.now = `Claude is reading ${p.name}`; tell(); await wait(2600); if (off()) return; p.now = ''; if (!p.told && /short/i.test(p.name)) { p.ask = { why: 'It says what you want, but not who it is for or what it has to do first.', list: [{ q: 'Who is going to use it?', options: ['Customers, from their phone', 'Only my team', 'Anyone, without an account'] }, { q: 'What does it need to do on the first day?', options: ['Show the products and take orders', 'Only show the products'] }, { q: 'How will people pay?', options: ['With a card, on the site', 'By bank transfer', 'In person'] }] }; p.state = 'waiting'; dark = false; tell(); return; } p.parts = PARTS.map(([title, size, was], i) => ({ id: `p${i}`, title, size, what: 'What it has to include, and what must work at the end.', state: was ? 'done' : 'waiting', was: !!was })); tell(); await wait(900); }
+      for (let x; !off() && (x = p.parts.find((y) => y.state === 'waiting'));) {
+        const t0 = Date.now(); for (let k = 0; k < 6; k++) { Object.assign(x, { state: 'going', at: t0, acts: k * 14, step: k < 4 ? 0 : k - 3, tokens: 9000 * (k + 1), now: k < 4 ? (who === 'both' ? 'Both are building it' : `${who === 'claude' ? 'Claude' : 'Codex'} is building it`) : 'Looking for the best mix', team: Object.fromEntries(team.map((a) => [a, { is: k < 4 ? 'on' : 'done', at: k < 4 ? at[a][k % 3] : '' }])) }); tell(); await wait(650); if (off()) return; }
+        Object.assign(x, { state: 'done', now: '', note: 'The mix of both passes every test.', tip: x.id, step: null, team: null, ms: Date.now() - t0 }); p.tokens += x.tokens; p.branch = 'sadnji/project-demo'; tell(); await wait(250);
+      } if (off()) return; p.state = 'done'; dark = false; tell();
+    })(); return night();
+  };
   return {
     web: true, ...demoMix((e) => on.run(e)), info: async () => ({ platform: 'web', agents: { claude: { found: true }, codex: { found: true } } }),
     onRun: (f) => { on.run = f; }, onTerm: (f) => { on.term = f; }, usage: async () => demoUsage(),
     agentGet: async () => ({}), modelOn: async () => ({ ...chosen }), modelPick: async (a, id) => { chosen[a] = id; return { ...chosen }; }, modelList: async (a) => (a === 'claude' ? [{ id: 'fable', name: 'Fable', about: 'The hardest and longest tasks' }, { id: 'opus', name: 'Opus', about: 'Complex work' }, { id: 'sonnet', name: 'Sonnet', about: 'Everyday coding' }, { id: 'haiku', name: 'Haiku', about: 'Quick and simple tasks' }] : [{ id: 'gpt-6.3-astra', name: 'GPT-6.3-Astra', about: 'The most capable' }, { id: 'gpt-6.2-sol', name: 'GPT-6.2-Sol', about: 'Fast, for coding and everyday work' }, { id: 'gpt-6-luna', name: 'GPT-6-Luna', about: 'Fast and affordable, for easier tasks' }]), accList: async () => people, accPick: async (a, id) => { people[a].on = id; return people; }, accAdd: async (a, name) => { people[a].list.push({ id: `.${a}-${name}`, name, user: '' }); people[a].on = `.${a}-${name}`; return people; },
-    fileTake: async (f) => ({ id: ++n, name: f.name, size: f.size, image: f.type.startsWith('image/'), path: `/Users/you/${f.name}` }),
+    fileTake: async (f) => (held.set(++n, f.name), { id: n, name: f.name, size: f.size, image: f.type.startsWith('image/'), path: `/Users/you/${f.name}` }),
     onInstall: (f) => { on.install = f; }, onDuo: (f) => { on.duo = f; }, hubAbout: async () => '', duoStop: () => { on.halt = true; }, duoMerge: async () => 'main', duoPlace: async (w) => (w ? (spot = w) : spot), duoUndo: async () => ({ left: 0 }), shipState: async () => null, shipPush: async () => ({}), shipCreate: async () => ({}),
     termAway: async () => [], termOutside: async () => [], onProject: () => {}, onWhere: () => {},
     duoUnlink: async () => true,
@@ -182,9 +189,8 @@ export function webApi() {
     },
     hubList: async () => ({ at: null, info: {}, rising: [] }), hubSearch: async (q) => { const w = q.toLowerCase().split(/\s+/); return SHELF.filter((t) => w.some((x) => `${t.name} ${t.does} ${t.in} ${t.repo}`.toLowerCase().includes(x))).sort((a, b) => b.stars - a.stars); },
     termOpen: async ({ kind, tool }) => { const id = `t${++n}`; setTimeout(() => on.term({ id, data: `\x1b[1m${tool ?? kind}\x1b[0m\r\n\x1b[90mThis is the web preview. In the app, a real terminal opens here.\x1b[0m\r\n\r\n$ ${kind === 'tool' ? commandFor(tool) : ''}` }), 60); return id; },
-    onQueue: (f) => { on.queue = f; }, qList: async () => night(), qAdd: async (t) => { for (const x of split(t)) jobs.push({ id: `j${++n}`, text: x, title: x.split('\n')[0].slice(0, 90), state: 'waiting' }); return night(); },
-    qRemove: async (id) => { jobs.splice(jobs.findIndex((x) => x.id === id), 1); return night(); }, qAgain: async (id) => { const x = jobs.find((y) => y.id === id); Object.assign(x, { state: 'waiting', note: '', branch: null, rulings: null }); return night(); }, qDiff: async (id) => jobs.find((x) => x.id === id)?.diff ?? DIFF.claude, qSave: async () => { throw new Error('This is the web preview. In the app, it would be in your folder now.'); },
-    qStop: async () => { dark = false; for (const x of jobs) if (x.state === 'going') Object.assign(x, { state: 'waiting', step: null, team: null }); return night(); }, qStart: async (_cmd, max = 5, _hours = 0, who = 'both') => { dark = true; const team = who === 'both' ? ['claude', 'codex'] : [who]; const at = { claude: ['read README.md', 'edit orders.js', 'run npm test'], codex: ['read orders.js', 'run npm test', 'edit orders.js'] }; (async () => { for (const x of jobs.filter((y) => y.state === 'waiting').slice(0, max)) { const t0 = Date.now(); for (let k = 0; k < 5; k++) { if (!dark) return; Object.assign(x, { state: 'going', at: t0, step: k < 3 ? 0 : 1, tokens: 9000 * (k + 1), now: k < 3 ? (who === 'both' ? 'Both are building it' : `${who === 'claude' ? 'Claude' : 'Codex'} is building it`) : 'Looking for the best mix', team: Object.fromEntries(team.map((a) => [a, { is: k < 3 ? 'on' : 'done', at: k < 3 ? at[a][k] : '' }])) }); on.queue(night()); await wait(1300); } if (!dark) return; Object.assign(x, { state: 'done', now: '', step: null, team: null, note: 'The mix of both passes every test.', branch: `sadnji/preview-${x.id}`, ms: 5200, tokens: 48_000 }); on.queue(night()); } dark = false; on.queue(night()); })(); return night(); },
+    onQueue: (f) => { on.queue = f; }, qList: async () => night(), qOpen: async (f) => { lot = lay(f === null ? 'CLAUDE.md' : held.get(f) ?? 'CLAUDE.md'); return go(); }, qStart: async (o) => go(o), qStop: async () => { dark = false; lot.state = 'waiting'; for (const x of lot.parts) if (x.state === 'going') Object.assign(x, { state: 'waiting', step: null, team: null }); return night(); },
+    qAnswer: async (_l, o) => { lot.ask = null; lot.told = true; return go(o); }, qClear: async () => { lot = null; return night(); }, qAccept: async () => night(), qDiff: async () => DIFF.claude, qSave: async () => { throw new Error('This is the web preview. In the app, it would be in your folder now.'); },
     termWrite: (id, d) => on.term({ id, data: d === '\r' ? '\r\n$ ' : d === '\x7f' ? '\b \b' : d }), termResize() {}, termClose() {},
   };
 }

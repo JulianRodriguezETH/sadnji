@@ -154,7 +154,7 @@ export class Mixer {
       const r = await this.check(tries[i], cmd, true); const n = Object.values(r.suites).filter(Boolean).length; if (r.pass) passed++;
       if (!top || n > top.n || (n === top.n && weigh(tries[i]) < weigh(top.pick))) top = { pick: tries[i], n, ...r }; step({ i: i + 1, of: tries.length, pick: tries[i], suites: r.suites, pass: r.pass });
     }
-    return { pick: top.pick, pass: top.pass, suites: top.suites, passed, tried: tries.length, total };
+    return { pick: top.pick, pass: top.pass, suites: top.suites, output: top.output, passed, tried: tries.length, total };
   }
 
   /** Where the two see things differently: each one's version against the other's tests. */

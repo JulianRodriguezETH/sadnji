@@ -176,7 +176,7 @@ $('#rmtest').onclick = () => { if (S.run) return; fx('unplug'); S.showTest = fal
 
 const prompt = $('#prompt'); const cmd = $('#cmd');
 prompt.value = store.get('prompt', api.web ? 'Add rate limiting to the login endpoint' : ''); cmd.value = store.get('cmd', api.web ? 'npm test' : ''); const tests = $('#tests'); tests.value = cmd.value; tests.onblur = () => ways();
-const keepCmd = (v, from) => { for (const i of [cmd, tests, $('#mixcmd'), $('#qcmd')]) if (i !== from) i.value = v; store.set(S.project ? `cmd:${S.project.root}` : 'cmd', v); };
+const keepCmd = (v, from) => { for (const i of [cmd, tests, $('#mixcmd')]) if (i !== from) i.value = v; store.set(S.project ? `cmd:${S.project.root}` : 'cmd', v); };
 tests.oninput = () => { keepCmd(tests.value, tests); refresh(); }; tests.onkeydown = (e) => { if (e.key === 'Enter') $('#run').click(); }; $('#more').onclick = () => { fx('click'); ways(true); blobs(); glass($('.dock', $('#v-rack'))); };
 prompt.oninput = () => store.set('prompt', prompt.value); cmd.oninput = () => keepCmd(cmd.value, cmd);
 prompt.onkeydown = (e) => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); $('#run').click(); } };
@@ -451,7 +451,7 @@ async function hand(T, files) { // a terminal of its own: the path is typed for 
   for (const f of files) try { const x = await read(f, api); const b = chip(x, () => { T.files = T.files.filter((y) => y !== x); b.remove(); bar.hidden = !bar.childElementCount; T.t.focus(); }); const bar = $('.tray', T.el); b.classList.add('next'); bar.append(b); bar.hidden = false; bar.scrollLeft = 1e6; x.el = b; x.old = numbers(T.t); T.files.push(x); T.t.paste(`${forShell(x.path, S.platform === 'win32')} `); fx('plug'); if (x.url) await new Promise((ok) => { x.ok = ok; setTimeout(ok, 1500); }); } catch (e) { toast(esc(clean(e))); }
   T.t.focus();
 }
-catchDrops({ where: (t) => (S.view !== 'terms' ? null : t.closest?.('.term') ?? (duoEl.hidden ? [...terms.values()].at(-1)?.el ?? null : pairEl)), give: (el, files) => { const T = [...terms.values()].find((x) => x.el === el); if (T) hand(T, files); else attach(files); } });
+catchDrops({ where: (t) => (S.view === 'queue' ? later.bar : S.view !== 'terms' ? null : t.closest?.('.term') ?? (duoEl.hidden ? [...terms.values()].at(-1)?.el ?? null : pairEl)), give: (el, files) => { if (el === later.bar) { later.take(files); return; } const T = [...terms.values()].find((x) => x.el === el); if (T) hand(T, files); else attach(files); } });
 $('#ask').onsubmit = async (e) => {
   e.preventDefault(); if (S.duo.going) { if (e.submitter) api.duoStop(); return; } const text = askBox.value.trim(); const files = S.duo.files; if (!text && !files.length) return; if (!api.web && !S.project) { $('#pick').click(); return; }
   $$('.hi', talk).forEach((x) => x.remove()); const said = line('you', esc(text)); if (files.length) { const p = document.createElement('div'); p.className = 'shots'; p.append(...files.map((x) => chip(x))); said.append(p); talk.scrollTop = talk.scrollHeight; } S.duo.files = []; tray.innerHTML = ''; tray.hidden = true; askBox.value = ''; grow(); S.duo.going = true; sending(true); fx('click'); try { S.duo.plan = null; await api.duoSend(text, files.map((x) => x.id), { lead: S.lead, cmd: cmd.value }); } catch (err) { if (!/Nobody could/.test(clean(err))) line('bad', esc(clean(err))); } S.duo.going = false; working(null); sending(false);
@@ -644,7 +644,7 @@ function go(id) {
   $$('.view').forEach((v) => { v.hidden = v !== next; }); document.body.classList.add('hop'); clearTimeout(S.hop); S.hop = setTimeout(() => document.body.classList.remove('hop'), 420);
   if (id === 'rack') { busy(); ropes.size(); ropes.settle(); ropes.follow(700); }
   if (id === 'terms') { band(); S.peek = false; hello(); tidy(); alone(); strays(); if (duoEl.hidden) { [...terms.values()].at(-1)?.t.focus(); ship(); } else askBox.focus({ preventScroll: true }); terms.forEach((t) => t.fit.fit()); }
-  if (id === 'mix') openMix(); if (id === 'dash') showDash(); if (id === 'sec') showSec(); if (id === 'queue') { later.draw(); later.show(); later.focus(); } if (id === 'usage') showUsage(); glass(next); rehang(); blobs();
+  if (id === 'mix') openMix(); if (id === 'dash') showDash(); if (id === 'sec') showSec(); if (id === 'queue') { later.draw(); later.show(); } if (id === 'usage') showUsage(); glass(next); rehang(); blobs();
 }
 $$('[data-view]').forEach((b) => { b.onclick = () => { fx('click'); open1(b.dataset.view); }; });
 addEventListener('keydown', (e) => { if (S.view && (e.metaKey || e.ctrlKey) && e.key >= '1' && e.key <= '6') { e.preventDefault(); open1(['terms', 'rack', 'queue', 'dash', 'sec', 'usage'][e.key - 1]); } if (e.key === 'Escape') shut(); });
@@ -656,7 +656,7 @@ function leave() { S.project = null; talk.innerHTML = ''; S.duo.links = []; S.du
 api.onProject((e) => {
   if (e.gone) { leave(); toast(`${esc(e.gone)} is not on this computer any more. Choose another folder.`, 7000); return; }
   const key = `links:${e.project.root}`; let l = []; try { l = JSON.parse(store.get(key, '[]')); } catch { /* none */ } store.set(key, JSON.stringify([...new Set([...l, ...e.links])])); // what was linked comes along
-  S.fresh = null; reset(); setProject(e.project); if (S.view === 'terms') tidy(); toast(`Now in ${esc(nameOf(e.project.root))}, where ${NAMES[e.agent]} is working.`, 6000);
+  S.fresh = null; reset(); setProject(e.project); if (S.view === 'terms') tidy(); toast(e.own ? `Now in ${esc(nameOf(e.project.root))}, where that file is.` : `Now in ${esc(nameOf(e.project.root))}, where ${NAMES[e.agent]} is working.`, 6000);
 });
 // You changed the folder: the windows come too. One where nothing was said opens again there, and Claude moves with its conversation
 const resting = (T) => { const b = T.t.buffer.active; let s = ''; for (let y = b.baseY; y < b.baseY + T.t.rows; y++) s += `${b.getLine(y)?.translateToString(true) ?? ''}\n`; return Date.now() - (T.heard ?? 0) > 900 && s.includes('❯') && !/esc to (interrupt|cancel|exit)|enter to confirm/i.test(s); };
@@ -672,7 +672,7 @@ async function move() { for (const x of await api.termAway().catch(() => [])) if
 api.onWhere((e) => { const T = terms.get(e.id); if (T) { const s = $('.at', T.el); if (s) s.textContent = e.name ? `in ${e.name}` : ''; } });
 $('#pick').onclick = async () => { if (S.run) return; if (S.lanes && !demo()) { toast('Keep or discard the result first.'); look(); return; } try { const p = await api.pickProject(); if (p?.fresh) { S.fresh = p.fresh; go('terms'); hello(); } else if (p) { S.fresh = null; reset(); setProject(p); move(); } } catch (e) { toast(esc(clean(e))); } };
 
-const later = queueView({ api, $, $$, esc, clean, toast, speak, fx, kilo, store, getCmd: () => cmd.value, setCmd: keepCmd, has: () => api.web || !!S.project, saved: () => fig.burst() });
+const later = queueView({ api, $, $$, esc, clean, toast, speak, fx, getCmd: () => cmd.value, read, calm, fresh: (n) => { S.fresh = n; go('terms'); hello(); }, saved: () => fig.burst() });
 api.onRun(onRun); reset(); showTest(S.cables.some((x) => x.includes('test'))); ropes.set(S.cables); refresh();
 function enter() { if (S.view) return; $('#intro').classList.add('bye'); setTimeout(() => $('#intro').remove(), 700); fx('plug'); go('terms'); glass(); }
 stand('intro', true); document.body.dataset.view = 'intro'; document.body.style.setProperty('--cam', 'scale(1.5) translate(0,-7%)'); $('#enter').onclick = enter; $('#intro').onclick = enter; addEventListener('keydown', (e) => { if (!S.view && !e.metaKey && !e.ctrlKey && !e.altKey && e.key !== 'Tab') { e.preventDefault(); enter(); } });

@@ -188,3 +188,50 @@ What went wrong:
 ${why}
 
 Work only inside the current directory and do not commit. Finish with one to three sentences for the user, in their language, with what is ready now.`;
+
+// ---- a whole project, from the file that describes it ----
+const brief = (name, text) => `<file name="${name.replace(/[<>"]/g, '')}">\n${text.replace(/<\/?file\b[^>]*>/gi, '')}\n</file>`;
+const SHAPE = `PART 1 | TODO | 2 | a short title
+What it has to include and what must work at the end, in one to six lines.`;
+
+export const plot = (name, text, cmd, last) => `Plan the work for a project. Do not edit files.
+
+The user wants the project that this file describes:
+${brief(name, text)}
+
+Look at the current directory to see what is already there.
+
+First decide if that is enough to build a well structured project. It is enough when you know what the project is for and who uses it, what it has to do, and what it is made with, either because the file says it, or the current directory shows it. ${last ? 'The user has answered what was asked before. Decide whatever is still open yourself, the way most people would want it, and plan.' : `If something is missing that would change what gets built, do not guess and do not plan. Ask for it: at most 6 questions, the most important first, short, in plain words for someone who may not be a programmer. Give each one 2 to 4 possible answers that fit this project, the one you recommend first. Do not ask about details you can decide well yourself. Then answer in exactly this shape and nothing else, in the language of the file:
+NOT ENOUGH: one sentence on what is missing
+ASK 1 | the question
+- the answer you recommend
+- another answer
+
+If it is enough, go on.`}
+
+Split the whole project into parts, in the order they should be built. Each part builds on the ones before, can be tested on its own and leaves the project working. Use 3 to 20 parts, as few as the project needs.
+All the parts together must be the whole project, so include what already exists as well: mark a part DONE only if you saw it in the files and nothing is missing from it, and TODO if not. The number after it is its size: 1 small, 2 medium, 3 large.
+If the file only says how to work and not what to build, plan what is left to finish the project as it describes it. If nothing is left, every part is DONE.
+
+Answer in exactly this shape and write nothing else. Titles and explanations go in the language of the file:
+SAY: one sentence on what will be built
+SETUP: the command that installs what the project needs in a fresh copy, or NONE
+TESTS: ${cmd ? cmd : 'the one command that runs all the tests without asking anything. If there are no tests yet, choose the usual one for this kind of project, and the first TODO part must set it up'}
+${SHAPE}`;
+
+export const missing = (name, text, done) => `A project was just built, part by part, from this file. Do not edit files.
+${brief(name, text)}
+
+These parts are done:
+${done.map((x) => `- ${x}`).join('\n')}
+
+Look at the current directory and compare it with the file. Is anything the file clearly asks for not there, or not working? Count only what the file asks for, not ideas of your own, style or extras.
+If nothing is missing, answer exactly: NOTHING MISSING
+If something is, answer only with the parts that are missing, at most 6, in the language of the file and in this shape:
+${SHAPE}`;
+
+export const piece = ({ title, what, n, of, name, text, before, after, cmd, again, out }) => `${title}
+${what ? `\n${what}\n` : ''}
+This is part ${n} of ${of} of a project, and the current directory has the parts before it.${before.length ? ` Done already: ${before.join('; ')}.` : ''}${after.length ? ` Others come after this one, so leave them for later: ${after.join('; ')}.` : ''} Build all of this part and only this part.${text ? `\n\nThe file that describes the whole project, so that this part fits in it:\n${brief(name, text)}` : ''}
+
+The tests run with: ${cmd}${again ? '\nA first version of this part is already in the current directory and that command does not pass. Find out why and fix it.' : ''}${again && out ? `\nThis is what it printed:\n<output>\n${out.replace(/<\/?output>/gi, '')}\n</output>` : ''}`;
