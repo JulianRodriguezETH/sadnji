@@ -192,7 +192,7 @@ Work only inside the current directory and do not commit. Finish with one to thr
 // ---- a whole project, from the file that describes it ----
 const brief = (name, text) => `<file name="${name.replace(/[<>"]/g, '')}">\n${text.replace(/<\/?file\b[^>]*>/gi, '')}\n</file>`;
 const SHAPE = `PART 1 | TODO | 2 | a short title
-What it has to include and what must work at the end, in one to six lines.`;
+What it has to include, how, and what must work at the end, in two to twelve lines.`;
 
 export const plot = (name, text, cmd, last) => `Plan the work for a project. Do not edit files.
 
@@ -209,7 +209,7 @@ ASK 1 | the question
 
 If it is enough, go on.`}
 
-Split the whole project into parts, in the order they should be built. Each part builds on the ones before, can be tested on its own and leaves the project working. Use 3 to 20 parts, as few as the project needs.
+Split the whole project into parts, in the order they should be built. You are in charge and someone else builds each part: they see only what you write about it and this file. So say exactly what it has to do, with the names, data, files and awkward cases that matter, and leave nothing to guess. Each part builds on the ones before, can be tested on its own and leaves the project working. Use 3 to 20 parts, as few as the project needs.
 All the parts together must be the whole project, so include what already exists as well: mark a part DONE only if you saw it in the files and nothing is missing from it, and TODO if not. The number after it is its size: 1 small, 2 medium, 3 large.
 If the file only says how to work and not what to build, plan what is left to finish the project as it describes it. If nothing is left, every part is DONE.
 
@@ -230,8 +230,20 @@ If nothing is missing, answer exactly: NOTHING MISSING
 If something is, answer only with the parts that are missing, at most 6, in the language of the file and in this shape:
 ${SHAPE}`;
 
-export const piece = ({ title, what, n, of, name, text, before, after, cmd, again, half, out }) => `${title}
+export const piece = ({ title, what, n, of, name, text, before, after, cmd, again, half, out, notes, boss }) => `${title}
 ${what ? `\n${what}\n` : ''}
 This is part ${n} of ${of} of a project, and the current directory has the parts before it.${before.length ? ` Done already: ${before.join('; ')}.` : ''}${after.length ? ` Others come after this one, so leave them for later: ${after.join('; ')}.` : ''} Build all of this part and only this part, with tests for what it has to do, in their own files and set up the way the project already does it. Test behaviour that matters, also the awkward cases.${text ? `\n\nThe file that describes the whole project, so that this part fits in it:\n${brief(name, text)}` : ''}
 
-The tests run with: ${cmd}${half ? '\nSomeone else began this part and had to stop. What they wrote is already in the current directory: look at it, and finish it.' : ''}${again ? '\nA first version of this part is already in the current directory and that command does not pass. Find out why and fix it.' : ''}${again && out ? `\nThis is what it printed:\n<output>\n${out.replace(/<\/?output>/gi, '')}\n</output>` : ''}`;
+The tests run with: ${cmd}${notes ? `\nThis part is already built in the current directory and its tests pass. ${boss}, who is in charge, read it and wants this fixed. Check each point yourself, fix the ones that are right, and add a test where one was missing:\n<notes>\n${notes.replace(/<\/?notes>/gi, '')}\n</notes>` : ''}${half ? '\nSomeone else began this part and had to stop. What they wrote is already in the current directory: look at it, and finish it.' : ''}${again ? '\nA first version of this part is already in the current directory and that command does not pass. Find out why and fix it.' : ''}${again && out ? `\nThis is what it printed:\n<output>\n${out.replace(/<\/?output>/gi, '')}\n</output>` : ''}`;
+
+export const look = ({ title, what, diff, who }) => `You are in charge of a project, and ${who} just built a part of it. The tests pass. Do not edit files.
+
+What you asked for:
+${title}
+${what}
+
+What ${who} changed:
+${fence(diff)}
+
+${SHORT} Is it what you asked for, complete and right? Look for missing pieces, bugs, security problems and tests that prove nothing. Ignore style. List only what is worth fixing, at most 5 points, one line each: the file and what to change.
+End with exactly one line: "VERDICT: APPROVED" if it can stay as it is, or "VERDICT: CHANGES" if not.`;

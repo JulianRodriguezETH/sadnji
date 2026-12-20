@@ -10,9 +10,9 @@ export const queueHtml = `<div class="view blank" id="v-queue" hidden><p class="
   <section class="qs glass in-up" hidden><ol class="jobs"></ol><article class="job" tabindex="0"></article></section>
   <div class="dock"><div class="row qset"><button class="key soft" id="qclear"></button><button class="key" id="qsave">Save to my folder</button><button class="key" id="qgo"></button></div></div></div>`;
 
-export function queueView({ api, $, $$, esc, clean, toast, speak, fx, getCmd, read, calm, fresh, saved }) {
+export function queueView({ api, $, $$, esc, clean, toast, speak, fx, getCmd, getLead, read, calm, fresh, saved }) {
   const view = $('#v-queue'); const say = $('.say', view); const box = $('.qs', view); const list = $('.jobs', view); const one = $('.job', view); const go = $('#qgo'); const bar = $('.bar', view); const pct = $('.pct', view); const sum = $('.sum', view); const marks = $('.marks', view); const file = $('#qfile'); const keep = $('#qsave'); const wipe = $('#qclear'); const own = $('#qown');
-  const melt = lava($('canvas', bar), calm); let q = { going: false, plan: null }; let on = null; let held = false; let shown = ''; let busy = false; let sure = 0; const texts = new Map(); const how = () => ({ cmd: getCmd() });
+  const melt = lava($('canvas', bar), calm); let q = { going: false, plan: null }; let on = null; let held = false; let shown = ''; let busy = false; let sure = 0; const texts = new Map(); const how = () => ({ cmd: getCmd(), lead: getLead() });
   const hour = (t) => new Date(t).toLocaleString('en', { ...(new Date(t).toDateString() === new Date().toDateString() ? {} : { weekday: 'short' }), hour: 'numeric', minute: '2-digit' });
   const long = (ms) => (ms < 90_000 ? `${Math.max(1, Math.round(ms / 1000))} s` : ms < 5_400_000 ? `${Math.round(ms / 60_000)} min` : `${(ms / 3_600_000).toFixed(1)} h`);
   const now = () => q.plan?.parts.find((x) => x.state === 'going');

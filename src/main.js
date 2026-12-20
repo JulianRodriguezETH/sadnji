@@ -163,7 +163,7 @@ queue.on('end', ({ plan, stopped }) => {
   new Notification({ title: path.basename(plan.root), body: plan.ask ? `${plan.name} does not say enough yet. Answer ${plan.ask.list.length === 1 ? 'a question' : `${plan.ask.list.length} questions`} and it starts.` : plan.state === 'done' ? 'It is at 100%. The project is built.' : `It stopped at ${percent(plan)}%. ${plan.why}`.trim() }).show();
 });
 const theRoot = () => { if (!project) throw new Error('Open a folder first.'); return project.root; };
-const build = (o) => { queue.start(theRoot(), { cmd: str(o?.cmd ?? '', 2000) }); awake ??= powerSaveBlocker.start('prevent-app-suspension'); return line(); };
+const build = (o) => { queue.start(theRoot(), { cmd: str(o?.cmd ?? '', 2000), lead: o?.lead === 'codex' ? 'codex' : 'claude' }); awake ??= powerSaveBlocker.start('prevent-app-suspension'); return line(); };
 handle('q:list', line);
 // A file that was dropped, or the one the project already has. The project is the folder the file is in, when it has one.
 handle('q:open', async (n, o) => {

@@ -1,12 +1,13 @@
 // A project built from the file that describes it. One agent reads it and splits it into parts, says which ones are
-// already there, and the rest are built one on top of the other, each one tested before the next. They take turns:
-// one builds, and the other comes in when the tests do not pass or the first one runs out of usage.
+// already there, and is in charge: it writes what each part has to be and looks at what comes back. The other one builds
+// them, one on top of the other, each one tested before the next.
 // Everything grows on one branch, and the user's folder does not move until they save it.
 import { EventEmitter } from 'node:events';
 import { randomBytes } from 'node:crypto';
 import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
 import path from 'node:path';
-import { slimLog } from './lean.js';
+import { verdict } from './adapters.js';
+import { slim, slimLog } from './lean.js';
 import { names } from './court.js';
 import { addTree, git, inspect, leaveOut } from './git.js';
 import { borrow, isTest } from './mixer.js';
@@ -73,10 +74,10 @@ export class Queue extends EventEmitter {
   async base(p) { const head = (await git(p.root, 'rev-parse', 'HEAD')).trim(); if (!p.tip) return head; return git(p.root, 'merge-base', '--is-ancestor', p.tip, head).then(() => head, () => p.tip); }
 
   /** Reads the file if it has not been read, and builds part after part until all are done, one gets stuck, or someone stops it. */
-  start(root, { cmd = '', who = 'both' } = {}) {
-    if (this.going) throw new Error('It is already building.'); const p = this.of(root); if (!p) throw new Error('Drop your CLAUDE.md first.'); if (who !== 'both' && !WHO[who]) throw new Error('Choose who builds it.');
+  start(root, { cmd = '', who = 'both', lead = 'claude' } = {}) {
+    if (this.going) throw new Error('It is already building.'); const p = this.of(root); if (!p) throw new Error('Drop your CLAUDE.md first.'); if ((who !== 'both' && !WHO[who]) || !WHO[lead]) throw new Error('Choose who builds it.');
     if (p.ask) throw new Error('Answer the questions first.');
-    Object.assign(this, { halt: false, root, plan: p, broken: new Set() }); Object.assign(p, { state: 'going', why: '', who, at: Date.now() }); const typed = cmd.trim(); if (typed) p.cmd = typed;
+    Object.assign(this, { halt: false, root, plan: p, broken: new Set() }); Object.assign(p, { state: 'going', why: '', who, lead, at: Date.now() }); const typed = cmd.trim(); if (typed) p.cmd = typed;
     for (const x of p.parts) if (['failed', 'check'].includes(x.state)) x.state = 'waiting';
     this.going = (async () => {
       if (!p.read && !(await this.plot(p, who))) return;
@@ -93,8 +94,8 @@ export class Queue extends EventEmitter {
 
   /** One of them reads and answers. It works on a copy, and if one cannot, the other does it. */
   async consult(p, who, prompt, now, more) {
-    let bad; for (const a of who === 'codex' ? ['codex'] : who === 'claude' ? ['claude'] : ['claude', 'codex']) {
-      const run = new Run({ project: p.root, prompt, cables: WHO[a], rounds: 1, testCmd: '', treeRoot: this.treeRoot, env: this.env(), models: { ...this.models(), ...more }, lone: true }); this.run = run; run.waits = who !== 'both' || a === 'codex'; Object.assign(run.patience, this.patience); p.now = `${NAMES[a]} ${now}`; this.emit('change');
+    let bad; const l = who === 'both' ? [p.lead, p.lead === 'claude' ? 'codex' : 'claude'] : [who]; for (const a of l) {
+      const run = new Run({ project: p.root, prompt, cables: WHO[a], rounds: 1, testCmd: '', treeRoot: this.treeRoot, env: this.env(), models: { ...this.models(), ...more }, lone: true }); this.run = run; run.waits = a === l.at(-1); Object.assign(run.patience, this.patience); p.now = `${NAMES[a]} ${now}`; this.emit('change');
       run.on('event', (e) => { if (e.type === 'limit') { p.until = e.until; this.emit('change'); } else if (e.type === 'agent' && e.kind === 'tool') { p.doing = `${e.tool} ${e.target ?? ''}`.trim().slice(0, 90); this.emit('change'); } });
       try { const r = await inspect(p.root); if (!r.ok) throw new Error(r.error); run.repo = r; const dir = path.join(this.treeRoot, `${run.id}-plan`); await addTree(r.root, await this.base(p), dir); run.trees.plan = dir; if (this.halt) throw new Error('Stopped'); return (await run.ask(a, 'plan', 'plans', 'read', prompt, { fresh: true })).text; } catch (e) { if (this.halt) throw e; bad ??= e; } finally { p.tokens += run.used; p.spent = { ...p.spent, [a]: (p.spent?.[a] ?? 0) + run.used }; p.doing = ''; p.until = null; this.run = null; await run.cleanup().catch(() => {}); }
     } throw bad;
@@ -114,31 +115,41 @@ export class Queue extends EventEmitter {
     if (!p.parts.some((x) => !x.was)) { p.checked = true; return false; } const r = parts(await this.consult(p, who, P.missing(p.name, p.text, p.parts.map((x) => x.title)), `is checking it against ${p.name}`, this.models().claude ? {} : { claude: 'sonnet' })); p.checked = true; const more = r.parts.filter((x) => x.state === 'waiting').slice(0, 6).map((x) => ({ ...x, late: true })); p.parts.push(...more); await this.tell(); return more.length > 0;
   }
 
-  /** Whose turn it is. One builds each part, so a project costs half of what it would with both: the one who has spent less, and not one who is out of usage. */
-  turn(p, not) {
-    const can = ['claude', 'codex'].filter((a) => !this.broken.has(a)); const free = can.filter((a) => !(p.rest?.[a] > Date.now())); let l = free.length ? free : can; if (not && l.length > 1) l = l.filter((a) => a !== not); return l.sort((a, b) => (p.spent?.[a] ?? 0) - (p.spent?.[b] ?? 0))[0];
+  /** Who builds: not the one in charge, unless the other cannot, is out of usage, or has failed twice. */
+  turn(p, stuck) {
+    const can = [p.lead === 'claude' ? 'codex' : 'claude', p.lead].filter((a) => !this.broken.has(a)); const free = can.filter((a) => !(p.rest?.[a] > Date.now())); const l = free.length ? free : can; return stuck ? l.at(-1) : l[0];
+  }
+  /** The one in charge reads what changed in a part. Returns what has to be fixed, or nothing. */
+  async look(p, x, from, tip) {
+    const a = p.lead; const run = new Run({ project: p.root, prompt: x.title, cables: WHO[a], rounds: 1, testCmd: '', treeRoot: this.treeRoot, env: this.env(), models: x.size < 3 && !this.models().claude ? { ...this.models(), claude: 'sonnet' } : this.models(), lone: true }); this.run = run; Object.assign(run.patience, this.patience); Object.assign(x, { step: 2, now: `${NAMES[a]} is checking it`, team: { [a]: { is: 'on', at: 'reads what changed' } } }); this.emit('change');
+    try {
+      const i = await inspect(p.root); run.repo = i; const dir = path.join(this.treeRoot, `${run.id}-look`); await addTree(p.root, tip, dir); run.trees.look = dir; const d = slim(await git(p.root, 'diff', '--no-color', '--no-ext-diff', '--no-renames', from, tip)).text; if (this.halt) return '';
+      const { text } = await run.ask(a, 'look', 'checks', 'read', P.look({ title: x.title, what: x.what, diff: d, who: NAMES[a === 'claude' ? 'codex' : 'claude'] }), { fresh: true }); x.seen = a; return verdict(text) === 'APPROVED' ? '' : text.replace(/^\W*VERDICT:.*$/gim, '').trim().slice(0, 6000);
+    } catch { return ''; } finally { x.used = (x.used ?? 0) + run.used; p.spent = { ...p.spent, [a]: (p.spent?.[a] ?? 0) + run.used }; this.run = null; await run.cleanup().catch(() => {}); } // without a check, the tests have the last word
   }
   /** Small and medium parts do not need the biggest model. A model the user chose is always respected. */
   sized(x, n) { const m = this.models(); return n ? { models: m } : { models: { ...m, claude: m.claude ?? (x.size < 3 ? 'sonnet' : null) }, effort: m.codex ? undefined : [, 'low', 'medium'][x.size] }; }
 
-  /** One part. If its tests do not pass, the other one gets a go on top of the first. Returns whether to go on. */
+  /** One part: built, tested, and read by the one in charge when it is not a small one. Returns whether to go on. */
   async build(p, x, who) {
-    const at = Date.now(); const cmd = p.setup && p.setup !== p.cmd ? `${p.setup} && ${p.cmd}` : p.cmd; const from = await this.base(p); let base = from; let r; let out = ''; let n = 0; let last = null; let half = false; Object.assign(x, { note: '', tokens: 0, far: 0 }); let used = 0; const by = new Set();
+    const at = Date.now(); const cmd = p.setup && p.setup !== p.cmd ? `${p.setup} && ${p.cmd}` : p.cmd; const from = await this.base(p); let base = from; let r; let out = ''; let n = 0; let half = false; let notes = ''; let seen = false; Object.assign(x, { note: '', tokens: 0, far: 0, seen: null, used: 0 }); let used = 0; const by = new Set();
     for (;;) {
-      const a = who === 'both' ? this.turn(p, n ? last : null) : who; const other = a === 'claude' ? 'codex' : 'claude'; last = a;
-      Object.assign(x, { state: 'going', at, now: n ? `${NAMES[a]} is fixing what does not pass` : half ? `${NAMES[a]} is finishing it` : `${NAMES[a]} is building it`, step: 0, acts: 0, team: { [a]: { is: 'on', at: '' } } }); await this.tell();
-      const prompt = P.piece({ title: x.title, what: x.what, n: p.parts.indexOf(x) + 1, of: p.parts.length, name: p.name, text: p.text, before: p.parts.filter((y) => y.state === 'done').map((y) => y.title), after: p.parts.filter((y) => y.state === 'waiting').map((y) => y.title), cmd, again: n > 0, half, out });
+      const a = who === 'both' ? this.turn(p, n === 2) : who; const other = a === 'claude' ? 'codex' : 'claude';
+      Object.assign(x, { state: 'going', at, now: notes ? `${NAMES[a]} is fixing what ${NAMES[p.lead]} saw` : n ? `${NAMES[a]} is fixing what does not pass` : half ? `${NAMES[a]} is finishing it` : `${NAMES[a]} is building it`, step: 0, acts: 0, team: { [a]: { is: 'on', at: '' } } }); await this.tell();
+      const prompt = P.piece({ title: x.title, what: x.what, n: p.parts.indexOf(x) + 1, of: p.parts.length, name: p.name, text: p.text, before: p.parts.filter((y) => y.state === 'done').map((y) => y.title), after: p.parts.filter((y) => y.state === 'waiting').map((y) => y.title), cmd, again: n > 0 && !notes, half, out, notes, boss: NAMES[p.lead] });
       try { r = await this.work(x, { root: p.root, base, from, prompt, cmd, who: a, relay: who === 'both' && !this.broken.has(other) && !(p.rest?.[other] > Date.now()), ...this.sized(x, n) }); } catch (e) { r = { state: 'failed', note: e.message }; }
       used += r.tokens ?? 0; p.spent = { ...p.spent, [a]: (p.spent?.[a] ?? 0) + (r.tokens ?? 0) }; if (this.halt) break;
       if (r.state === 'relay') { p.rest = { ...p.rest, [a]: r.until }; if (r.tip) { base = r.tip; half = true; by.add(a); x.far = Math.max(x.far, 0.3); } continue; }
       if (r.state === 'failed' && who === 'both' && !this.broken.has(other)) { this.broken.add(a); continue; } // this one cannot work: not installed, not signed in
       if (r.branch) { r.tip = (await git(p.root, 'rev-parse', r.branch)).trim(); await git(p.root, 'branch', '-D', r.branch).catch(() => {}); by.add(a); } if (r.tip) base = r.tip;
-      if (r.state !== 'check' || ++n === 2) break; half = false; x.far = 0.6; out = r.out ? slimLog(r.out).text : '';
+      half = false; notes = '';
+      if (r.state === 'done' && who === 'both' && !seen && x.size > 1 && a !== p.lead && !this.broken.has(p.lead) && !(p.rest?.[p.lead] > Date.now())) { seen = true; x.far = 0.85; notes = await this.look(p, x, from, base); if (this.halt) break; if (notes) continue; }
+      if (r.state !== 'check' || ++n === (who === 'both' ? 3 : 2)) break; x.far = Math.max(x.far, 0.6); out = r.out ? slimLog(r.out).text : '';
     }
-    p.tokens += used; const ms = Date.now() - at; if (this.halt) { Object.assign(x, { state: 'waiting', note: '', now: '', until: null, step: null, team: null, far: 0, tokens: 0 }); await this.tell(); return false; }
-    if (r.tip && by.size) r.note = `Built by ${[...by].map((a) => NAMES[a]).join(' and ')}. ${r.note}`; const lost = r.tip && r.state === 'done' ? await gone(p.root, from, r.tip).catch(() => []) : []; if (lost.length) r.note += ` It took out ${lost.length === 1 ? 'a test there was' : `${lost.length} tests there were`}: ${lost.slice(0, 4).join(', ')}${lost.length > 4 ? ' and more' : ''}.`;
+    used += x.used; p.tokens += used; const ms = Date.now() - at; if (this.halt) { Object.assign(x, { state: 'waiting', note: '', now: '', until: null, step: null, team: null, far: 0, tokens: 0 }); await this.tell(); return false; }
+    if (r.tip && by.size) r.note = `Built by ${[...by].map((a) => NAMES[a]).join(' and ')}${x.seen && !by.has(x.seen) ? `, checked by ${NAMES[x.seen]}` : ''}. ${r.note}`; const lost = r.tip && r.state === 'done' ? await gone(p.root, from, r.tip).catch(() => []) : []; if (lost.length) r.note += ` It took out ${lost.length === 1 ? 'a test there was' : `${lost.length} tests there were`}: ${lost.slice(0, 4).join(', ')}${lost.length > 4 ? ' and more' : ''}.`;
     Object.assign(x, { state: r.state === 'same' ? 'done' : r.state, note: r.note, base: from, tip: r.tip ?? null, tokens: used, ms, now: '', until: null, step: null, team: null });
-    if (x.state === 'done') { if (x.tip) await this.grow(p, x); } else p.why = x.state === 'check' ? `The tests of "${x.title}" do not pass after two tries.` : x.note;
+    if (x.state === 'done') { if (x.tip) await this.grow(p, x); } else p.why = x.state === 'check' ? `The tests of "${x.title}" do not pass, and they could not fix it.` : x.note;
     await this.tell(); return x.state === 'done';
   }
 

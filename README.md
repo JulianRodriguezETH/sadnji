@@ -65,7 +65,7 @@ Leave them a whole project. Drop its `CLAUDE.md` and a bar of lava shows how muc
 
 1. **They read the file.** If it says too little to build something well structured, nothing is built yet: it tells you what is missing and asks, with suggested answers. What you answer goes along with the file.
 2. **It becomes parts,** in order and with their size. What your project already has counts as done, so the bar starts where the project is.
-3. **They take turns.** One agent builds each part, with its tests, on top of the one before. If the tests do not pass, the other one fixes it, and if they still fail it waits for you.
+3. **Claude is in charge and Codex builds.** Claude writes what each part has to be, Codex builds it with its tests on top of the one before, and Claude reads what changed and sends back what is wrong. If the tests do not pass and Codex cannot fix them, Claude does it. If that fails too, it waits for you. Press **Claude leads** in the terminal to put Codex in charge instead.
 4. **Before saying 100, the file is read once more** against what was built. What is missing becomes another part.
 
 Nothing in your folder moves. It all grows on one branch until you press **Save to my folder**, which you can also do halfway. **Discard** deletes the branch.
@@ -74,7 +74,7 @@ Nothing in your folder moves. It all grows on one branch until you press **Save 
 - **How it is tested and installed is worked out from the file.** In a project without tests, the first part sets them up.
 - **If an account runs out of usage,** the other agent finishes what it had begun. If both are out, the app waits until one is back.
 - You can stop at any moment or quit the app: the finished parts stay, and **Continue** goes on from there.
-- **It spends as little as it can.** One agent builds each part, the one that has spent less so far. Small and medium parts use Sonnet in Claude and less reasoning in Codex, unless you chose a model. Your connectors are not loaded. A whole project can still use a good part of your plan.
+- **It spends as little as it can.** The one in charge only plans and reads, and small parts are left to their tests. Small and medium parts use less reasoning in Codex, and Sonnet when Claude works on them, unless you chose a model. Your connectors are not loaded. A whole project can still use a good part of your plan.
 - Your computer stays awake while it builds, but closing the lid of a laptop still puts it to sleep.
 
 ## The dashboard

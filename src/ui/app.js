@@ -672,7 +672,7 @@ async function move() { for (const x of await api.termAway().catch(() => [])) if
 api.onWhere((e) => { const T = terms.get(e.id); if (T) { const s = $('.at', T.el); if (s) s.textContent = e.name ? `in ${e.name}` : ''; } });
 $('#pick').onclick = async () => { if (S.run) return; if (S.lanes && !demo()) { toast('Keep or discard the result first.'); look(); return; } try { const p = await api.pickProject(); if (p?.fresh) { S.fresh = p.fresh; go('terms'); hello(); } else if (p) { S.fresh = null; reset(); setProject(p); move(); } } catch (e) { toast(esc(clean(e))); } };
 
-const later = queueView({ api, $, $$, esc, clean, toast, speak, fx, getCmd: () => cmd.value, read, calm, fresh: (n) => { S.fresh = n; go('terms'); hello(); }, saved: () => fig.burst() });
+const later = queueView({ api, $, $$, esc, clean, toast, speak, fx, getCmd: () => cmd.value, getLead: () => S.lead, read, calm, fresh: (n) => { S.fresh = n; go('terms'); hello(); }, saved: () => fig.burst() });
 api.onRun(onRun); reset(); showTest(S.cables.some((x) => x.includes('test'))); ropes.set(S.cables); refresh();
 function enter() { if (S.view) return; $('#intro').classList.add('bye'); setTimeout(() => $('#intro').remove(), 700); fx('plug'); go('terms'); glass(); }
 stand('intro', true); document.body.dataset.view = 'intro'; document.body.style.setProperty('--cam', 'scale(1.5) translate(0,-7%)'); $('#enter').onclick = enter; $('#intro').onclick = enter; addEventListener('keydown', (e) => { if (!S.view && !e.metaKey && !e.ctrlKey && !e.altKey && e.key !== 'Tab') { e.preventDefault(); enter(); } });
