@@ -4,32 +4,36 @@
 const can = !!navigator.userAgentData?.brands?.some((b) => b.brand === 'Chromium') || /Electron/.test(navigator.userAgent);
 let n = 0; let defs;
 
-const maps = new Map(); // one map per size, worked out a single time
+const maps = new Map(); // one map per size, worked out a single time, and sizes that are close share one
 function map(w, h, radius, rim) {
-  const key = `${w}x${h}`; if (maps.has(key)) return maps.get(key);
-  const c = document.createElement('canvas'); const k = w * h > 60_000 ? 0.25 : 0.5; // a small one is plenty, the filter smooths it
-  c.width = Math.max(2, Math.round(w * k)); c.height = Math.max(2, Math.round(h * k));
-  const g = c.getContext('2d'); const im = g.createImageData(c.width, c.height); const r = Math.min(radius, w / 2, h / 2);
+  const W = Math.max(16, Math.round(w / 16) * 16); const H = Math.max(16, Math.round(h / 16) * 16); const key = `${W}x${H}x${Math.round(radius)}x${Math.round(rim)}`; if (maps.has(key)) return maps.get(key);
+  const c = document.createElement('canvas'); const k = W * H > 60_000 ? 0.25 : 0.5; // a small one is plenty, the filter smooths it
+  c.width = Math.max(2, Math.round(W * k)); c.height = Math.max(2, Math.round(H * k));
+  const g = c.getContext('2d'); const im = g.createImageData(c.width, c.height); const r = Math.min(radius, W / 2, H / 2);
   for (let y = 0, o = 0; y < c.height; y++) for (let x = 0; x < c.width; x++, o += 4) {
-    const px = (x + 0.5) / k - w / 2; const py = (y + 0.5) / k - h / 2; const qx = Math.abs(px) - (w / 2 - r); const qy = Math.abs(py) - (h / 2 - r);
+    const px = (x + 0.5) / k - W / 2; const py = (y + 0.5) / k - H / 2; const qx = Math.abs(px) - (W / 2 - r); const qy = Math.abs(py) - (H / 2 - r);
     const ox = Math.max(qx, 0); const oy = Math.max(qy, 0); const l = Math.hypot(ox, oy); const depth = r - l - Math.min(Math.max(qx, qy), 0);
     let nx = 0; let ny = 0; if (l > 0.01) { nx = (ox / l) * Math.sign(px); ny = (oy / l) * Math.sign(py); } else if (qx > qy) nx = Math.sign(px); else ny = Math.sign(py);
     const t = Math.max(0, Math.min(1, 1 - depth / rim)); const m = 1 - Math.sqrt(1 - t * t); // thickness profile of a rounded edge
     im.data[o] = 128 - nx * m * 127; im.data[o + 1] = 128 - ny * m * 127; im.data[o + 2] = 128; im.data[o + 3] = 255;
   }
-  g.putImageData(im, 0, 0); const url = c.toDataURL(); if (maps.size > 60) maps.clear(); maps.set(key, url); return url;
+  g.putImageData(im, 0, 0); if (maps.size > 60) maps.clear();
+  const p = new Promise((done) => c.toBlob((b) => { if (!b) { done(c.toDataURL()); return; } const r = new FileReader(); r.onload = () => done(r.result); r.readAsDataURL(b); })); // the picture is packed away from the page, so nothing stops while it is made; the page only allows data pictures
+  maps.set(key, p); return p;
 }
 
 const watch = can && new ResizeObserver((es) => { for (const e of es) { const el = e.target; clearTimeout(el.lensWait); el.lensWait = setTimeout(() => fit(el), el.lens ? 140 : 0); } });
 
-function fit(el) {
+let turn = 0;
+async function fit(el) {
   if (!el.isConnected) { el.lens?.remove(); watch.unobserve(el); return; }
   const w = el.offsetWidth; const h = el.offsetHeight; if (!w || !h) return;
-  const rim = Math.min(34, h / 2.1); const NS = 'http://www.w3.org/2000/svg';
+  const rim = Math.min(34, h / 2.1); const NS = 'http://www.w3.org/2000/svg'; const mine = (el.turn = ++turn);
+  const url = await map(w, h, parseFloat(getComputedStyle(el).borderTopLeftRadius) || 0, rim); if (!el.isConnected || el.turn !== mine) return;
   if (!defs) { defs = document.createElementNS(NS, 'svg'); defs.setAttribute('width', 0); defs.setAttribute('height', 0); defs.setAttribute('aria-hidden', 'true'); defs.style.position = 'absolute'; document.body.append(defs); }
   const id = `lens${++n}`; const f = document.createElementNS(NS, 'filter');
   for (const [k, v] of Object.entries({ id, x: 0, y: 0, width: w, height: h, filterUnits: 'userSpaceOnUse', primitiveUnits: 'userSpaceOnUse', 'color-interpolation-filters': 'sRGB' })) f.setAttribute(k, v);
-  f.innerHTML = `<feImage href="${map(w, h, parseFloat(getComputedStyle(el).borderTopLeftRadius) || 0, rim)}" x="0" y="0" width="${w}" height="${h}" preserveAspectRatio="none" result="m"/><feDisplacementMap in="SourceGraphic" in2="m" scale="${Math.round(rim * 3.4)}" xChannelSelector="R" yChannelSelector="G"/>`;
+  f.innerHTML = `<feImage href="${url}" x="0" y="0" width="${w}" height="${h}" preserveAspectRatio="none" result="m"/><feDisplacementMap in="SourceGraphic" in2="m" scale="${Math.round(rim * 3.4)}" xChannelSelector="R" yChannelSelector="G"/>`;
   defs.append(f); const old = el.lens; el.lens = f; el.style.setProperty('--lens', `url(#${id})`); el.style.setProperty('--blur', el.matches('.sheet') ? '20px' : el.matches('.term') ? '3px' : '2.5px'); setTimeout(() => old?.remove(), 60);
 }
 

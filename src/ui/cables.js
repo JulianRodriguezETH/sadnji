@@ -6,7 +6,7 @@ const SKIN = { // fibre colours, then the ring of the synapse at each end
   codex: [['#ffd21f', '#fff0a0', '#d99a00'], '#ffd21f'],
   test: [['#ffb45e', '#ffdca8', '#d07a2c'], '#ffb45e'],
 };
-const FIBRES = 15;
+const FIBRES = 15; const M = 16; const OPEN = Array.from({ length: M + 1 }, (_, m) => Math.sin(Math.PI * (m / M)) ** 0.75); // points along a fibre, and how far it opens at each
 const hash = (n) => { const x = Math.sin(n * 127.1) * 43758.5453; return x - Math.floor(x); };
 
 export class Cables {
@@ -47,16 +47,12 @@ export class Cables {
     return { from, to, sag: 74 + (h % 74), p, q: p.map((x) => [...x]) };
   }
 
-  ends(r) {
-    const a = this.at(this.jack(r.from, 'out'));
-    const b = r.loose ? this.pointer : this.at(this.jack(r.to, 'in'));
-    return [a, b];
-  }
+  pin() { for (const r of this.ropes) { r.a = this.at(this.jack(r.from, 'out')); r.b = r.loose ? this.pointer : this.at(this.jack(r.to, 'in')); } } // where the ends are, read once for the whole frame
 
   step() {
     let energy = 0;
     for (const r of this.ropes) {
-      const [a, b] = this.ends(r); const d = Math.max(70, Math.hypot(a[0] - b[0], a[1] - b[1]));
+      const a = r.a; const b = r.b; const d = Math.max(70, Math.hypot(a[0] - b[0], a[1] - b[1]));
       const sag = Math.min(r.sag, 44 + d * 0.42); const seg = (d + (8 * sag * sag) / (3 * d)) / (N - 1);
       for (let i = 1; i < N - 1; i++) {
         const p = r.p[i]; const q = r.q[i]; const vx = (p[0] - q[0]) * 0.965; const vy = (p[1] - q[1]) * 0.965;
@@ -76,38 +72,41 @@ export class Cables {
   /** Keep drawing while the cards are still moving. */
   follow(ms) { this.hold = performance.now() + ms; this.wake(); }
 
-  settle() { for (let i = 0; i < 160; i++) this.step(); this.draw(0); this.wake(); }
+  settle() { this.box = this.stage.getBoundingClientRect(); this.pin(); for (let i = 0; i < 160; i++) this.step(); this.draw(0); this.wake(); }
 
   wake() {
     this.until = performance.now() + 2600; if (this.raf) return;
-    if (this.calm.matches) { for (let i = 0; i < 160; i++) this.step(); this.draw(0); return; }
+    if (this.calm.matches) { this.pin(); for (let i = 0; i < 160; i++) this.step(); this.draw(0); return; }
     const loop = (t) => {
-      if (this.slow && t < this.until) this.slow = false; if (this.slow && t - (this.then ?? 0) < 15) { this.raf = requestAnimationFrame(loop); return; }
-      this.box = this.stage.getBoundingClientRect(); const n = Math.max(1, Math.min(6, Math.round((t - (this.then ?? t)) / 8))); this.then = t; let e = 0; for (let i = 0; i < n; i++) e = this.step(); this.draw(t);
+      if (this.slow && t < this.until) this.slow = false; if (this.slow && t - (this.then ?? 0) < 30) { this.raf = requestAnimationFrame(loop); return; }
+      this.box = this.stage.getBoundingClientRect(); this.pin(); const n = Math.max(1, Math.min(6, Math.round((t - (this.then ?? t)) / 8))); this.then = t; let e = 0; for (let i = 0; i < n; i++) e = this.step(); this.draw(t);
       const moving = this.drag || this.live.size || t < (this.hold ?? 0) || (t < this.until && e > 0.05); this.raf = !this.canvas.offsetParent ? 0 : requestAnimationFrame(loop); this.slow = !moving; if (!this.raf) this.then = undefined;
     };
     this.raf = requestAnimationFrame(loop);
   }
 
-  // One point of fibre f at t: the fibres share both ends and open in the middle.
-  fibre(p, nrm, f, k, t, live) {
+  // What each fibre of a cable is like, worked out one time: its drift, its wave, how thick and how bright it is.
+  fibres(r) { const seed = hash(r.sag) * 40; return (r.fi ??= Array.from({ length: FIBRES }, (_, f) => { const x = f + seed; return { own: (hash(x + 3) - 0.5) * 2, freq: 5 + hash(x) * 7, phase: x * 2.1, amp: 5 + hash(x + 9) * 8, width: f % 5 === 0 ? 1.9 : 0.9 + hash(f + 5) * 0.5, alpha: 0.5 + hash(f) * 0.5, ink: f % 3 }; })); }
+
+  // One point of fibre F at t: the fibres share both ends and open in the middle.
+  fibre(p, nrm, F, k, t, live, open = Math.sin(Math.PI * k) ** 0.75) {
     const i = Math.min(N - 2, Math.floor(k * (N - 1))); const u = k * (N - 1) - i; const x = p[i][0] + (p[i + 1][0] - p[i][0]) * u; const y = p[i][1] + (p[i + 1][1] - p[i][1]) * u;
-    const a = nrm[i]; const b = nrm[i + 1]; const open = Math.sin(Math.PI * k) ** 0.75; const own = (hash(f + 3) - 0.5) * 2; const wave = Math.sin(k * (5 + hash(f) * 7) + f * 2.1 + t * (0.0007 + live * 0.0016)) * (5 + hash(f + 9) * 8); const o = open * (own * this.spread + wave);
+    const a = nrm[i]; const b = nrm[i + 1]; const o = open * (F.own * this.spread + Math.sin(k * F.freq + F.phase + t * (0.0007 + live * 0.0016)) * F.amp);
     return [x + (a[0] + (b[0] - a[0]) * u) * o, y + (a[1] + (b[1] - a[1]) * u) * o];
   }
 
   draw(t) {
-    const g = this.g; g.clearRect(0, 0, this.canvas.width, this.canvas.height); g.lineCap = 'round'; g.lineJoin = 'round'; const M = 22; this.spread ??= 19;
+    const g = this.g; g.clearRect(0, 0, this.canvas.width, this.canvas.height); g.lineCap = 'round'; g.lineJoin = 'round'; this.spread ??= 19;
     for (const r of this.ropes) {
-      const [ink, ring] = SKIN[r.from]; const p = r.p; const live = this.live.has(`${r.from}>${r.to}`) ? 1 : 0; const seed = hash(r.sag) * 40;
+      const [ink, ring] = SKIN[r.from]; const p = r.p; const live = this.live.has(`${r.from}>${r.to}`) ? 1 : 0; const fi = this.fibres(r);
       const nrm = p.map((_, i) => { const a = p[Math.max(0, i - 1)]; const b = p[Math.min(N - 1, i + 1)]; const l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; return [-(b[1] - a[1]) / l, (b[0] - a[0]) / l]; });
-      const lines = []; for (let f = 0; f < FIBRES; f++) { const q = []; for (let m = 0; m <= M; m++) q.push(this.fibre(p, nrm, f + seed, m / M, t, live)); lines.push(q); }
-      const path = (q) => { g.beginPath(); g.moveTo(...q[0]); for (let m = 1; m < M; m++) g.quadraticCurveTo(q[m][0], q[m][1], (q[m][0] + q[m + 1][0]) / 2, (q[m][1] + q[m + 1][1]) / 2); g.lineTo(...q[M]); };
-      g.strokeStyle = 'rgba(0,0,0,.30)'; g.lineWidth = 3.4; for (const q of lines) { path(q); g.stroke(); } // a dark bed, so light fibres read over light clouds
-      lines.forEach((q, f) => { path(q); g.strokeStyle = ink[f % 3]; g.globalAlpha = 0.5 + hash(f) * 0.5; g.lineWidth = f % 5 === 0 ? 1.9 : 0.9 + hash(f + 5) * 0.5; g.stroke(); }); g.globalAlpha = 1;
+      const lines = fi.map((F) => OPEN.map((open, m) => this.fibre(p, nrm, F, m / M, t, live, open)));
+      const path = (q) => { g.moveTo(...q[0]); for (let m = 1; m < M; m++) g.quadraticCurveTo(q[m][0], q[m][1], (q[m][0] + q[m + 1][0]) / 2, (q[m][1] + q[m + 1][1]) / 2); g.lineTo(...q[M]); };
+      g.strokeStyle = 'rgba(0,0,0,.30)'; g.lineWidth = 3.4; g.beginPath(); for (const q of lines) path(q); g.stroke(); // a dark bed, so light fibres read over light clouds, in one stroke
+      lines.forEach((q, f) => { g.beginPath(); path(q); g.strokeStyle = ink[fi[f].ink]; g.globalAlpha = fi[f].alpha; g.lineWidth = fi[f].width; g.stroke(); }); g.globalAlpha = 1;
       const n = live ? 13 : 3; // signals: many while this connection is in use, a few at rest
       for (let i = 0; i < n; i++) {
-        const f = (i * 7) % FIBRES; const speed = live ? 0.00042 + hash(i) * 0.0003 : 0.00009; const k = (hash(i + 20) + t * speed) % 1; const [x, y] = this.fibre(p, nrm, f + seed, k, t, live); const [x0, y0] = this.fibre(p, nrm, f + seed, Math.max(0, k - 0.045), t, live);
+        const F = fi[(i * 7) % FIBRES]; const speed = live ? 0.00042 + hash(i) * 0.0003 : 0.00009; const k = (hash(i + 20) + t * speed) % 1; const [x, y] = this.fibre(p, nrm, F, k, t, live); const [x0, y0] = this.fibre(p, nrm, F, Math.max(0, k - 0.045), t, live);
         g.beginPath(); g.moveTo(x0, y0); g.lineTo(x, y); g.lineWidth = live ? 3 : 2; g.strokeStyle = live ? '#fff' : ring; g.stroke(); g.beginPath(); g.arc(x, y, live ? 3.4 : 2.6, 0, 7); g.fillStyle = '#0a0d0b'; g.fill(); g.lineWidth = 1.6; g.strokeStyle = live ? '#fff' : ring; g.stroke();
       }
       this.end(p[0], ring, live); if (!r.loose) this.tips(p[N - 1], p[N - 2], ring); this.end(p[N - 1], ring, live);
