@@ -8,7 +8,7 @@ contextBridge.exposeInMainWorld('bridge', {
   fileTake: (file, bytes, look) => { const p = webUtils.getPathForFile(file); return ipc.invoke('file:take', p, p ? null : bytes, file.name, look); },
   usage: call('usage'), termOpen: call('term:open'), termAway: call('term:away'), termOutside: call('term:outside'),
   termWrite: (id, d) => ipc.send('term:write', id, d), termResize: (id, c, r) => ipc.send('term:resize', id, c, r), termClose: (id) => ipc.send('term:close', id),
-  onProject: (f) => ipc.on('project', (_, e) => f(e)), onWhere: (f) => ipc.on('where', (_, e) => f(e)),
+  onProject: (f) => ipc.on('project', (_, e) => f(e)), onWhere: (f) => ipc.on('where', (_, e) => f(e)), onShell: (f) => ipc.on('shell', (_, e) => f(e)),
   onRun: (f) => ipc.on('run', (_, e) => f(e)), onTerm: (f) => ipc.on('term', (_, e) => f(e)), onInstall: (f) => ipc.on('install', (_, e) => f(e)),
   test: process.argv.includes('--sadnji-test'),
 });

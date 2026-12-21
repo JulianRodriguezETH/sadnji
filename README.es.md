@@ -16,7 +16,7 @@ El que dirige no puede editar archivos mientras decide y revisa. Él piensa y le
 
 El botón junto al mensaje cambia quién dirige: Claude, Codex o **Side by side**, donde Claude va primero y Codex ve su respuesta y su cambio, corrige lo que esté mal y sigue. Empieza con `@claude` o `@codex` para hablar solo con uno. Para usar siempre solo a Claude o a Codex, cierra la terminal compartida con su ×; **Both** la trae de vuelta.
 
-La carpeta de arriba a la derecha sigue el trabajo. Si Claude o Codex, en su propia ventana, se van a otro proyecto, la app va con ellos y con lo que enlazaste. Si borras la carpeta, sale de la pantalla. Y si eliges una carpeta tú, tus ventanas van contigo: Claude se muda con su conversación.
+La carpeta de arriba a la derecha sigue el trabajo. Si Claude o Codex, en su propia ventana, se van a otro proyecto, la app va con ellos y con lo que enlazaste. Una shell hace lo mismo cuando entras con `cd` a otro proyecto, y si abres Claude o Codex dentro, su ventana toma ese nombre y el de la cuenta que usa. Si borras la carpeta, sale de la pantalla. Y si eliges una carpeta tú, tus ventanas van contigo: Claude se muda con su conversación.
 
 Una conversación no se sale de la app: la flecha izquierda de Claude Code, que la manda a segundo plano, aquí está apagada. Si ya tienes una afuera, **Bring back** la trae con todo lo que se habló.
 

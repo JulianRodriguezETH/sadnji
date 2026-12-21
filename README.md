@@ -16,7 +16,7 @@ The one in charge cannot edit files while it decides and checks. It thinks and r
 
 The button next to the message changes who leads: Claude, Codex, or **Side by side**, where Claude goes first and Codex sees the answer and the change, fixes what is wrong and carries on. Start a message with `@claude` or `@codex` to talk to only one. To use Claude or Codex alone all the time, close the shared terminal with its ×; **Both** brings it back.
 
-The folder at the top right follows the work. If Claude or Codex, in a window of their own, go to another project, the app goes there with what you linked. If you delete the folder, it leaves the screen. And if you choose a folder yourself, your windows come too: Claude moves there with its conversation.
+The folder at the top right follows the work. If Claude or Codex, in a window of their own, go to another project, the app goes there with what you linked. A shell does the same when you `cd` into another project, and if you start Claude or Codex inside it, its window takes that name and the account it uses. If you delete the folder, it leaves the screen. And if you choose a folder yourself, your windows come too: Claude moves there with its conversation.
 
 A conversation stays inside the app: the left arrow of Claude Code, which sends it to the background, is off here. If you already have one outside, **Bring back** brings it in with everything that was said.
 

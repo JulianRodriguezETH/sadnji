@@ -505,7 +505,7 @@ async function openTerm(kind, resume, extra = {}) {
   glass(el); t.open($('.screen', el)); fit.fit(); let id;
   try { id = await api.termOpen({ kind, cols: t.cols, rows: t.rows, resume: resume?.id, ...extra }); } catch (e) { el.remove(); toast(esc(clean(e))); return; }
   if (!id) { el.remove(); t.dispose(); tidy(); return; } // left where it was
-  const T = { t, fit, el, kind, files: [] }; terms.set(id, T); shown(T); chips(); t.onData((d) => { api.termWrite(id, d); if (d === '\r') $$('.chip.next', el).forEach((c) => c.classList.remove('next')); }); // big while you write about it, small once it is sent
+  const T = { t, fit, el, kind, files: [], title: $('header > span', el).textContent }; terms.set(id, T); shown(T); chips(); t.onData((d) => { api.termWrite(id, d); if (d === '\r') $$('.chip.next', el).forEach((c) => c.classList.remove('next')); }); // big while you write about it, small once it is sent
   t.onResize(({ cols, rows }) => api.termResize(id, cols, rows)); new ResizeObserver(() => el.offsetWidth && fit.fit()).observe($('.screen', el)); t.focus(); fx('click'); tidy(); band();
   const at = $('.at', el); if (at) at.onclick = () => bring(id);
   $('.x', el).onclick = () => { api.termClose(id); t.dispose(); el.remove(); terms.delete(id); tidy(); band(); }; el.addEventListener('pointerdown', () => { el.style.zIndex = ++z; });
@@ -539,7 +539,7 @@ function tidy(all) {
   a.forEach(({ el }, i) => { el.dataset.set = '1'; el.classList.add('glide'); Object.assign(el.style, { left: `${30 + (i % c) * (w + 16)}px`, top: `${4 + Math.floor(i / c) * (h + 16)}px`, width: `${w}px`, height: `${h}px` }); setTimeout(() => { el.classList.remove('glide'); hang(el); }, 700); });
 }
 $('#tidy').onclick = () => tidy(true); $('#tidy').title = 'Puts the windows back in order'; movable(duoEl);
-function band() { const n = { claude: 0, codex: 0, shell: 0, shannon: 0, tool: 0 }; for (const t of terms.values()) n[t.kind.split('-')[0]]++; fig.want = [S.duo.busy === 'claude' ? 1 : n.claude ? 0.5 : 0.15, S.duo.busy === 'codex' ? 1 : n.codex ? 0.5 : 0.15, 0]; const [a, b] = $$('.band span'); a.textContent = Object.entries(n).filter((x) => x[1]).map(([k, v]) => `${k} ${v}`).join('  ') || (S.duo.busy ? `${S.duo.busy} working` : 'ready'); b.textContent = `wind ${Math.round(Math.min(1, fig.wind ?? 0) * 100)}%`; }
+function band() { const n = { claude: 0, codex: 0, shell: 0, shannon: 0, tool: 0 }; for (const t of terms.values()) n[(t.as ?? t.kind).split('-')[0]]++; fig.want = [S.duo.busy === 'claude' ? 1 : n.claude ? 0.5 : 0.15, S.duo.busy === 'codex' ? 1 : n.codex ? 0.5 : 0.15, 0]; const [a, b] = $$('.band span'); a.textContent = Object.entries(n).filter((x) => x[1]).map(([k, v]) => `${k} ${v}`).join('  ') || (S.duo.busy ? `${S.duo.busy} working` : 'ready'); b.textContent = `wind ${Math.round(Math.min(1, fig.wind ?? 0) * 100)}%`; }
 setInterval(() => S.view === 'terms' && band(), 400);
 api.onTerm((e) => { if (e.data && terms.has(e.id)) terms.get(e.id).heard = Date.now(); if (e.data) fig.stir(Math.min(0.3, 0.03 + e.data.length / 3000)); const T = terms.get(e.id); if (!T) { if (e.data) setTimeout(() => terms.get(e.id)?.t.write(e.data), 80); } else if (e.exit) { T.t.write('\r\n\x1b[90mClosed\x1b[0m'); T.el.classList.add('off'); } else T.t.write(e.data); });
 
@@ -657,7 +657,7 @@ function leave() { S.project = null; talk.innerHTML = ''; S.duo.links = []; S.du
 api.onProject((e) => {
   if (e.gone) { leave(); toast(`${esc(e.gone)} is not on this computer any more. Choose another folder.`, 7000); return; }
   const key = `links:${e.project.root}`; let l = []; try { l = JSON.parse(store.get(key, '[]')); } catch { /* none */ } store.set(key, JSON.stringify([...new Set([...l, ...e.links])])); // what was linked comes along
-  S.fresh = null; reset(); setProject(e.project); if (S.view === 'terms') tidy(); toast(e.own ? `Now in ${esc(nameOf(e.project.root))}, where that file is.` : `Now in ${esc(nameOf(e.project.root))}, where ${NAMES[e.agent]} is working.`, 6000);
+  S.fresh = null; reset(); setProject(e.project); if (S.view === 'terms') tidy(); toast(e.own ? `Now in ${esc(nameOf(e.project.root))}, where that file is.` : `Now in ${esc(nameOf(e.project.root))}, where ${e.agent === 'shell' ? 'your shell is' : `${NAMES[e.agent]} is working`}.`, 6000);
 });
 // You changed the folder: the windows come too. One where nothing was said opens again there, and Claude moves with its conversation
 const resting = (T) => { const b = T.t.buffer.active; let s = ''; for (let y = b.baseY; y < b.baseY + T.t.rows; y++) s += `${b.getLine(y)?.translateToString(true) ?? ''}\n`; return Date.now() - (T.heard ?? 0) > 900 && s.includes('❯') && !/esc to (interrupt|cancel|exit)|enter to confirm/i.test(s); };
@@ -670,6 +670,12 @@ async function bring(id, quiet) {
   api.termWrite(id, `\x1b[200~/cd ${S.project.root}\x1b[201~`); setTimeout(() => { api.termWrite(id, '\r'); T.t.focus(); }, 500);
 }
 async function move() { for (const x of await api.termAway().catch(() => [])) if (terms.has(x.id)) await bring(x.id, true); }
+// A plain shell turns into Claude or Codex, with its account, while one of them runs inside it
+api.onShell((e) => {
+  const T = terms.get(e.id); if (!T) return; T.as = e.agent || null; const s = $('header > span', T.el);
+  if (e.agent) { s.textContent = NAMES[e.agent]; if (e.show) { const m = document.createElement('small'); m.textContent = e.name; s.append(m); } } else s.textContent = T.title;
+  T.el.classList.toggle('by-codex', e.agent === 'codex' || (!e.agent && T.kind === 'codex')); T.t.options.theme = { ...T.t.options.theme, ...INK[e.agent === 'codex' || (!e.agent && T.kind === 'codex') ? 'codex' : 'claude'] }; band();
+});
 api.onWhere((e) => { const T = terms.get(e.id); if (T) { const s = $('.at', T.el); if (s) s.textContent = e.name ? `in ${e.name}` : ''; } });
 $('#pick').onclick = async () => { if (S.run) return; if (S.lanes && !demo()) { toast('Keep or discard the result first.'); look(); return; } try { const p = await api.pickProject(); if (p?.fresh) { S.fresh = p.fresh; go('terms'); hello(); } else if (p) { S.fresh = null; reset(); setProject(p); move(); } } catch (e) { toast(esc(clean(e))); } };
 

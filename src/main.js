@@ -16,6 +16,7 @@ import { models, named } from './core/models.js';
 import { installed, scan, ownTarget } from './core/scan.js';
 import { SHELF, commandFor, brief } from './core/tools.js';
 import { Where, projectOf } from './core/where.js';
+import { Here, label, scan as lookAt } from './core/shell.js';
 import { Linked } from './core/linked.js';
 import { GitHub, REPO, intro } from './core/github.js';
 import { accounts, as, create, KEY } from './core/accounts.js';
@@ -79,10 +80,16 @@ async function openProject(dir) {
 // another project, and it goes away when the folder does. Never in the middle of something this app is doing.
 const places = new Map(); let front = null; let watching = false; const gone = (dir) => !existsSync(dir);
 const idle = () => !run && !duo?.going && !queue.going && !getting && !duo?.log.some((x) => x.who === 'user');
+// A plain shell has no log to read: the folder it is in and what runs in it come from the processes themselves
+async function shells() {
+  const mine = [...places].filter(([, p]) => p instanceof Here); if (!mine.length) return; const seen = await lookAt(mine.map(([, p]) => p.pid)).catch(() => new Map());
+  for (const [id, p] of mine) { p.apply(seen.get(p.pid)); const sig = `${p.live.agent ?? ''}|${p.live.config ?? ''}`; if (sig === p.sig) continue; p.sig = sig; const a = p.live.agent; send('shell', { id, agent: a, ...(a ? label(await accounts(a, env).catch(() => []), a, p.live.config) : {}) }); }
+}
 async function watch() {
   if (watching || !w) return; watching = true;
   try {
     if (project && gone(project.root)) { const was = project.root; run?.stop(); run = null; const d = duo; duo = null; project = null; d?.close().catch(() => {}); for (const p of places.values()) p.skip = null; await remember({ project: null }); send('project', { gone: path.basename(was), was }); }
+    await shells();
     for (const [id, p] of places) { const r = await p.look().catch(() => p.root); const name = r && r !== project?.root ? path.basename(r) : ''; if (name !== (p.told ?? '')) { p.told = name; send('where', { id, name }); } }
     const p = places.get(front) ?? [...places.values()].at(-1); const to = p?.root; if (!to || to === project?.root || to === p.skip || gone(to) || !idle()) return; p.skip = null;
     const was = project?.root ?? p.start; try { for (const l of linked.list(was)) if (!linked.list(to).some((x) => x.id === l.id)) linked.add(to, { ...l, text: linked.text(was, l.id) }); const next = await openProject(to); send('project', { project: next, was, agent: p.agent, links: linked.list(to).map((l) => l.id) }); } catch { p.skip = to; }
@@ -306,6 +313,7 @@ handle('term:open', async ({ kind, cols, rows, resume, target, mine: own, tool }
   const size = (n, d) => Math.max(2, Math.min(500, Math.floor(n) || d));
   const t = pty.spawn(bin, args, { name: 'xterm-256color', cwd, env: its, cols: size(cols, 80), rows: size(rows, 24) });
   const id = `t${t.pid}`; terms.set(id, t); alive.set(id, t); opened.set(id, { kind, cwd, used: !!resume || typed !== '', draft: '' }); if (place1) { places.set(id, place1); front = id; }
+  if (kind === 'shell' && !win) { places.set(id, new Here({ cwd: existsSync(cwd) ? realpathSync(cwd) : cwd, pid: t.pid })); front = id; }
   let wait = !!typed; // the command is typed but not started: pressing Enter is the user's part
   t.onData((data) => { send('term', { id, data }); if (wait) { wait = false; setTimeout(() => { if (terms.has(id)) t.write(typed); }, 700); } });
   t.onExit(() => { alive.delete(id); terms.delete(id); opened.delete(id); places.delete(id); send('term', { id, exit: true }); });
