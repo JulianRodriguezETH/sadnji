@@ -16,14 +16,13 @@ import { models, named } from './core/models.js';
 import { installed, scan, ownTarget } from './core/scan.js';
 import { SHELF, commandFor, brief } from './core/tools.js';
 import { Where, projectOf } from './core/where.js';
-import { Here, label, scan as lookAt } from './core/shell.js';
+import { Here, nameOf, scan as lookAt } from './core/shell.js';
 import { Linked } from './core/linked.js';
 import { GitHub, REPO, intro } from './core/github.js';
 import { accounts, as, create, KEY } from './core/accounts.js';
 import { Duo } from './core/duo.js';
 import { percent, Queue } from './core/queue.js';
 import { brief as describe } from './core/brief.js';
-import { check, create as online, push, standing } from './core/ship.js';
 import { testCommand } from './core/tests.js';
 import { take } from './core/drop.js';
 import { pdf } from './core/pdf.js';
@@ -83,7 +82,7 @@ const idle = () => !run && !duo?.going && !queue.going && !getting && !duo?.log.
 // A plain shell has no log to read: the folder it is in and what runs in it come from the processes themselves
 async function shells() {
   const mine = [...places].filter(([, p]) => p instanceof Here); if (!mine.length) return; const seen = await lookAt(mine.map(([, p]) => p.pid)).catch(() => new Map());
-  for (const [id, p] of mine) { p.apply(seen.get(p.pid)); const sig = `${p.live.agent ?? ''}|${p.live.config ?? ''}`; if (sig === p.sig) continue; p.sig = sig; const a = p.live.agent; send('shell', { id, agent: a, ...(a ? label(await accounts(a, env).catch(() => []), a, p.live.config) : {}) }); }
+  for (const [id, p] of mine) { p.apply(seen.get(p.pid)); const sig = `${p.live.agent ?? ''}|${p.live.config ?? ''}`; if (sig === p.sig) continue; p.sig = sig; const a = p.live.agent; send('shell', { id, agent: a, name: a ? nameOf(a, p.live.config) : '' }); }
 }
 async function watch() {
   if (watching || !w) return; watching = true;
@@ -231,15 +230,6 @@ handle('duo:place', async (where) => {
   await duo?.close(); duo = null; place = where; return place;
 });
 handle('duo:undo', async () => { if (!duo) throw new Error('There is nothing to undo.'); return duo.undo(); });
-// From the folder to GitHub. The tests run first, and Gitleaks looks for keys if it is installed.
-const free = () => { if (!project) throw new Error('Open a folder first.'); if (duo?.going) throw new Error('Wait until they finish.'); return project.root; };
-handle('ship:state', async () => (project ? standing(project.root) : null));
-handle('ship:push', async (cmd, anyway) => {
-  const root = free(); if (str(cmd ?? '', 2000).trim() && anyway !== true) { const r = await check(root, cmd, env); if (!r.pass) return { failed: r.output.trim().split('\n').slice(-12).join('\n') }; }
-  if (anyway !== true) { have ??= await installed(env); if (have.gitleaks) { const r = await inspect(root); const dir = path.join(trees, `ship-${Date.now().toString(36)}`); await addTree(r.root, r.head, dir); try { const f = (await scan(dir, { env, have: { gitleaks: true } })).findings; if (f.length) return { keys: f.slice(0, 5).map(({ file, line: n }) => `${file}${n ? `, line ${n}` : ''}`) }; } finally { await removeTree(r.root, dir); } } }
-  return push(root, env);
-});
-handle('ship:create', () => online(free(), env));
 handle('duo:merge', async () => { if (!duo) throw new Error('There is nothing new to save.'); await duo.merge(); return project.branch; });
 handle('agent:get', async (agent) => { const t = AGENTS[agentOf(agent)]; if (getting) throw new Error('Something is already installing.'); getting = install(t, { env, cwd: os.homedir(), say: (line) => send('install', { id: t.id, line }) }); try { await getting.done; } finally { getting = null; } const a = await agents(); if (duo) duo.here = { claude: a.claude.found, codex: a.codex.found }; return a; });
 handle('duo:link', async (what, again) => {
@@ -317,7 +307,7 @@ handle('term:open', async ({ kind, cols, rows, resume, target, mine: own, tool }
   let wait = !!typed; // the command is typed but not started: pressing Enter is the user's part
   t.onData((data) => { send('term', { id, data }); if (wait) { wait = false; setTimeout(() => { if (terms.has(id)) t.write(typed); }, 700); } });
   t.onExit(() => { alive.delete(id); terms.delete(id); opened.delete(id); places.delete(id); send('term', { id, exit: true }); });
-  return id;
+  return { id, name: AGENTS[kind] ? nameOf(kind, its[KEY[kind]]) : '' };
 });
 // What each terminal is for and whether something was said in it, so a folder change knows which ones to bring along
 const opened = new Map();

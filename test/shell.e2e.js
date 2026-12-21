@@ -18,8 +18,8 @@ try {
   const shell = '.term:not(.pair)'; await w.waitForSelector(shell); assert.equal(await w.textContent(`${shell} header > span`), 'Shell'); await w.waitForTimeout(800);
   const say = async (t) => { await w.focus(`${shell} textarea`); await w.keyboard.type(t); await w.keyboard.press('Enter'); };
   await say(`cd ${beard}`); await top('beardbot'); assert.match(await w.textContent('.toast'), /Now in beardbot, where your shell is/);
-  await say(`CLAUDE_CONFIG_DIR=${path.join(home, '.claude-b')} claude 60`); await w.waitForFunction(() => /^Claude/.test(document.querySelector('.term:not(.pair) header > span')?.textContent), null, { timeout: 12000 });
-  assert.equal(await w.textContent(`${shell} header > span small`), 'b'); assert.match(await w.textContent('.band span'), /claude 1/); assert.doesNotMatch(await w.textContent('.band span'), /shell/);
-  await w.keyboard.press('Control+C'); await w.waitForFunction(() => document.querySelector('.term:not(.pair) header > span')?.textContent === 'Shell', null, { timeout: 12000 }); assert.match(await w.textContent('.band span'), /shell 1/);
+  await say(`CLAUDE_CONFIG_DIR=${path.join(home, '.claude-b')} claude 60`); await w.waitForFunction(() => document.querySelector('.term:not(.pair) header > span')?.textContent === 'claude-b', null, { timeout: 12000 });
+  assert.equal(await w.textContent('.band span'), 'claude-b'); assert.equal(await w.locator('#ship').count(), 0);
+  await w.keyboard.press('Control+C'); await w.waitForFunction(() => document.querySelector('.term:not(.pair) header > span')?.textContent === 'Shell', null, { timeout: 12000 }); await w.waitForTimeout(500); assert.equal(await w.textContent('.band span'), 'shell');
   assert.deepEqual(errors, []); console.log('ok: the shell moves the folder on screen and is named after Claude and its account');
 } finally { await app.close().catch(() => {}); rmSync(dir, { recursive: true, force: true }); }

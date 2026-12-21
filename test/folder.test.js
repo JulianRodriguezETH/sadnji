@@ -6,7 +6,6 @@ import os from 'node:os';
 import path from 'node:path';
 import { Duo } from '../src/core/duo.js';
 import { addTree, removeTree } from '../src/core/git.js';
-import { check, create, push, standing } from '../src/core/ship.js';
 
 const unix = { skip: process.platform === 'win32' };
 function lab(extra = {}) {
@@ -28,13 +27,6 @@ test('undo never takes away what you did after', unix, async () => {
 test('a project is never deleted as if it were a copy', unix, async () => {
   const l = lab(); await assert.rejects(removeTree(l.root, l.root), /not a copy/); await assert.rejects(removeTree('/nowhere', l.root), /not a copy/); assert.ok(l.has('a.txt')); const copy = path.join(l.dir, 'copy'); await addTree(l.root, l.g('rev-parse', 'HEAD'), copy); await removeTree(l.root, copy); assert.ok(!existsSync(copy)); l.g('checkout', '-q', '--detach'); await assert.rejects(l.duo.send('Go'), /not on a branch/); assert.equal(l.calls().length, 0);
 });
-test('from the folder to GitHub, and back with a new commit once it is there', unix, async () => {
-  const l = lab(); assert.deepEqual(await standing(l.root), { branch: 'main', remote: null, web: null, ahead: 0 }); await assert.rejects(push(l.root, l.env), /not on GitHub yet/); l.g('remote', 'add', 'origin', l.web); await l.duo.send('Add a thing'); assert.equal((await standing(l.root)).ahead, 3); assert.equal((await push(l.root, l.env)).ahead, 0); const at = l.g('rev-parse', 'HEAD'); await l.duo.undo(); assert.ok(!l.has('claude.js')); l.g('merge-base', '--is-ancestor', at, 'HEAD'); assert.equal((await standing(l.root)).ahead, 2);
-  const other = path.join(l.dir, 'other'); execFileSync('git', ['clone', '-q', l.web, other]); const h = (...a) => execFileSync('git', a, { cwd: other }); h('checkout', '-q', 'main'); h('-c', 'user.name=o', '-c', 'user.email=o@o', 'commit', '-q', '--allow-empty', '-m', 'from elsewhere'); h('push', '-q', 'origin', 'main'); await assert.rejects(push(l.root, l.env), /changes you do not have here/);
-  l.g('remote', 'set-url', 'origin', 'git@github.com:me/shop.git'); assert.equal((await standing(l.root)).web, 'https://github.com/me/shop'); assert.equal((await check(l.root, 'test -f a.txt', l.env)).pass, true); assert.match((await check(l.root, 'echo broken; exit 1', l.env)).output, /broken/);
-});
-test('a new repository is private, and the problems are said in plain words', unix, async () => {
-  const l = lab(); const gh = (t) => { writeFileSync(path.join(l.bin, 'gh'), `#!/bin/sh\n${t}\n`); chmodSync(path.join(l.bin, 'gh'), 0o755); }; const only = { ...l.env, PATH: `${l.bin}:/usr/bin:/bin` };
-  gh(`echo "$*" > "${l.dir}/said"; git remote add origin "${l.web}" && git push -q -u origin main`); await create(l.root, only); assert.equal(readFileSync(path.join(l.dir, 'said'), 'utf8').trim(), 'repo create My-Shop-n --private --source . --remote origin --push'); assert.equal((await standing(l.root)).ahead, 0); await assert.rejects(create(l.root, only), /already has a place/); l.g('remote', 'remove', 'origin');
-  gh('echo "GraphQL: Name already exists on this account" >&2; exit 1'); await assert.rejects(create(l.root, only), /already have a repository called My-Shop-n/); gh('echo "To get started, please run: gh auth login" >&2; exit 4'); await assert.rejects(create(l.root, only), /Sign in with "gh auth login"/);
+test('what is on GitHub already is taken back with a new commit', unix, async () => {
+  const l = lab(); l.g('remote', 'add', 'origin', l.web); await l.duo.send('Add a thing'); l.g('push', '-q', '-u', 'origin', 'main'); const at = l.g('rev-parse', 'HEAD'); await l.duo.undo(); assert.ok(!l.has('claude.js')); l.g('merge-base', '--is-ancestor', at, 'HEAD'); assert.equal(l.g('rev-list', '--count', 'origin/main..HEAD'), '2');
 });

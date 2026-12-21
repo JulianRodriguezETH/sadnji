@@ -63,7 +63,7 @@ $('#app').innerHTML = `
     </div><canvas aria-hidden="true"></canvas></div>
     <div class="dock"><div class="arr in-up" hidden></div><div><label class="tests"><span>How do you run your tests?</span><input type="text" id="tests" placeholder="npm test" title="The command that runs your tests. With it, the best mix is found for you." spellcheck="false"></label><div class="seg px" id="ways" role="group" aria-label="Ways to work together" hidden><i class="blob"></i>${PATCHES.map((p) => `<button data-patch="${p.id}" title="${p.hint}">${p.name}</button>`).join('')}</div><button id="more" class="key soft">Other ways</button><button id="addtest" class="key soft">Add test</button></div></div>
   </div>
-  <div class="view" id="v-terms" hidden><p class="band"><span></span><span></span></p><div class="field"><section class="term pair glass in-up"><header><button class="who1 claude" data-acc="claude" aria-haspopup="true" title="Change the Claude account"><b>Claude</b><small></small></button><button class="who1 codex" data-acc="codex" aria-haspopup="true" title="Change the Codex account"><b>Codex</b><small></small></button><span class="links"></span><em class="branch"></em><button class="key soft" id="undo" hidden>Undo</button><button class="key" id="ship" hidden>Upload to GitHub</button><button class="key" id="merge" hidden>Save to my folder</button><button class="x" id="apart" aria-label="Close the shared terminal" title="Close it and use one alone">×</button></header><div class="talk" aria-live="polite" tabindex="0"></div><div class="tray" hidden></div><form id="ask"><i>&gt;</i><textarea rows="1" aria-label="Message for Claude and Codex" placeholder="Write to both" spellcheck="false"></textarea><button class="key soft" type="button" id="lead"></button><button class="key soft" id="go" hidden>Stop</button></form><i class="grip"></i></section></div><div class="dock"><div><button class="btn" id="fetch" hidden></button><div class="seg px"><button id="both" hidden>Both</button><button data-term="claude">Claude alone</button><button data-term="codex">Codex alone</button><button data-term="shell">Shell</button></div><button class="key soft" id="tidy" hidden>Tidy</button></div></div></div>
+  <div class="view" id="v-terms" hidden><p class="band"><span></span><span></span></p><div class="field"><section class="term pair glass in-up"><header><button class="who1 claude" data-acc="claude" aria-haspopup="true" title="Change the Claude account"><b>Claude</b><small></small></button><button class="who1 codex" data-acc="codex" aria-haspopup="true" title="Change the Codex account"><b>Codex</b><small></small></button><span class="links"></span><em class="branch"></em><button class="key soft" id="undo" hidden>Undo</button><button class="key" id="merge" hidden>Save to my folder</button><button class="x" id="apart" aria-label="Close the shared terminal" title="Close it and use one alone">×</button></header><div class="talk" aria-live="polite" tabindex="0"></div><div class="tray" hidden></div><form id="ask"><i>&gt;</i><textarea rows="1" aria-label="Message for Claude and Codex" placeholder="Write to both" spellcheck="false"></textarea><button class="key soft" type="button" id="lead"></button><button class="key soft" id="go" hidden>Stop</button></form><i class="grip"></i></section></div><div class="dock"><div><button class="btn" id="fetch" hidden></button><div class="seg px"><button id="both" hidden>Both</button><button data-term="claude">Claude alone</button><button data-term="codex">Codex alone</button><button data-term="shell">Shell</button></div><button class="key soft" id="tidy" hidden>Tidy</button></div></div></div>
   <div class="view" id="v-sec" hidden><p class="say" aria-live="polite"></p><div class="secs"><section class="glass finds in-up"><ul></ul></section></div><div class="dock"><form class="px pent in-up" hidden><b>Shannon</b><span>It attacks your running app for real. A full run takes over an hour and spends API credit.</span><input type="text" id="target" aria-label="Address of your app" placeholder="http://localhost:3000" spellcheck="false"><label><input type="checkbox" id="own"> This app is mine, and it is not production.</label><div><button class="key" id="attack">Start</button><button class="key soft" type="button" id="pentset">Set up</button><button class="key soft" type="button" id="pentx">Close</button></div></form><div class="row"><button class="key" id="scan">Scan the project</button><button class="key soft" id="pent">Pentest my app</button></div></div></div>
   ${queueHtml}
   <div class="view" id="v-usage" hidden></div>
@@ -388,21 +388,7 @@ const ways2 = () => (S.lead ? `Say what you want: ${NAMES[S.lead]} decides, spli
 const ways3 = () => (S.place === 'copy' ? 'They work in a copy, and nothing reaches your folder until you save it.' : 'They work in your folder, and you can undo what they do.');
 function leads() { $('#lead').textContent = S.lead ? `${NAMES[S.lead]} leads` : 'Side by side'; $('#lead').title = ways2(); askBox.placeholder = S.lead ? `Tell ${NAMES[S.lead]} what you need` : 'Write to both'; askBox.title = 'You can drop or paste pictures and files here'; $$('.pair .who1').forEach((b) => b.classList.toggle('chief', b.dataset.acc === S.lead)); if ($('.hi', talk) && !S.fresh) hello(); }
 $('#lead').onclick = () => { if (S.duo.going) { toast('Wait until they finish.'); return; } S.lead = LEADS[(LEADS.indexOf(S.lead) + 1) % LEADS.length]; store.set('chief', S.lead); fx('click'); leads(); if (!$('.hi', talk)) toast(ways2()); askBox.focus(); };
-// What is in the folder and not on GitHub yet
-async function ship() {
-  const b = $('#ship'); const s = S.place === 'copy' || !S.project ? null : await api.shipState().catch(() => null); S.ship = s; b.hidden = !s || (s.remote ? !s.ahead : !S.duo.worked); b.textContent = !s?.remote ? 'Put it on GitHub' : s.web ? 'Upload to GitHub' : 'Upload'; b.title = s?.remote ? `${s.ahead} ${s.ahead === 1 ? 'change is' : 'changes are'} only on this computer` : 'It is only on this computer';
-}
-const site = (s) => (s.web ? ` <a href="${esc(s.web)}" target="_blank" rel="noreferrer">${esc(s.web.replace('https://', ''))}</a>` : '');
-const asks = (html, yes, f) => { const r = line('hi ask', `${html}<br><button class="key">${yes}</button> <button class="key soft">Not now</button>`); r.classList.remove('hi'); const [a, b] = $$('button', r); b.onclick = () => r.remove(); a.onclick = () => { r.remove(); f(); }; talk.scrollTop = talk.scrollHeight; };
-async function upload(anyway) {
-  const b = $('#ship'); b.disabled = true; $$('.hi', talk).forEach((x) => x.remove()); working('test', cmd.value.trim() && !anyway ? 'Running your tests, then uploading' : 'Uploading');
-  try { const s = await api.shipPush(cmd.value, !!anyway); working(null); if (s.failed !== undefined) asks(`Your tests fail, so it was not uploaded.<pre>${esc(s.failed)}</pre>`, 'Upload anyway', () => upload(true)); else if (s.keys) asks(`This looks like it has a password or a key in it, so it was not uploaded:<br>${s.keys.map(esc).join('<br>')}`, 'Upload anyway', () => upload(true)); else { line('ok', s.web ? `It is on GitHub now.${site(s)}` : 'It is uploaded.'); fx('plug'); fig.burst(); } } catch (e) { working(null); line('bad', esc(clean(e))); } b.disabled = false; ship();
-}
-$('#ship').onclick = () => {
-  if (S.duo.going) { toast('Wait until they finish.'); return; } if (duoEl.hidden) { S.peek = true; pairs(); tidy(); } if (S.ship?.remote) { upload(); return; }
-  asks(`${esc(nameOf(S.project.root))} is only on this computer. This makes a private repository on your GitHub: only you can see it.`, 'Make it', async () => { const b = $('#ship'); b.disabled = true; working('test', 'Making it'); try { const s = await api.shipCreate(); working(null); line('ok', `It is on GitHub now, private.${site(s)}`); fig.burst(); } catch (e) { working(null); line('bad', esc(clean(e))); } b.disabled = false; ship(); });
-};
-$('#undo').onclick = async () => { const b = $('#undo'); b.disabled = true; try { const r = await api.duoUndo(); b.hidden = !r.left; line('ok', 'Undone. Your folder is as it was before that message.'); ship(); } catch (e) { line('bad', esc(clean(e))); } b.disabled = false; };
+$('#undo').onclick = async () => { const b = $('#undo'); b.disabled = true; try { const r = await api.duoUndo(); b.hidden = !r.left; line('ok', 'Undone. Your folder is as it was before that message.'); } catch (e) { line('bad', esc(clean(e))); } b.disabled = false; };
 function plan1(e) { // the tasks, as the one in charge wrote them down
   if (!e.again || !S.duo.plan) { const d = line(e.agent, `<b>${NAMES[e.agent]}</b><div>${rich(e.text || 'This is how it will be done.')}<ol class="todo"></ol></div>`); S.duo.plan = $('.todo', d); }
   const was = $$('li', S.duo.plan); S.duo.plan.replaceChildren(...e.tasks.map((t, i) => { const li = was[i] ?? document.createElement('li'); if (!was[i] || !li.classList.contains('done')) li.innerHTML = `<i></i><span>${esc(t)}</span><small></small>`; return li; })); talk.scrollTop = talk.scrollHeight;
@@ -461,7 +447,7 @@ api.onDuo((e) => {
   else if (e.type === 'begin') working(e.agent, { decides: 'Deciding how to do it', checks: 'Checking the work', tests: 'Running your tests' }[e.verb] ?? 'Reading'); else if (e.type === 'agent') { fig.stir(0.12); if (e.kind === 'tool') working(e.agent, `${{ edit: 'Editing', run: 'Running', read: 'Reading', search: 'Searching' }[e.tool] ?? 'Using'} ${e.target}`); else if (e.kind === 'text') working(e.agent, e.text.replace(/\s+/g, ' ').slice(0, 140)); }
   else if (e.type === 'turn') { working(null); line(e.agent, `<b>${NAMES[e.agent]}</b><div>${rich(e.text || 'Done.')}${e.files.length ? `<p class="did">${e.files.slice(0, 6).map((f) => esc(f.file)).join(', ')}${e.files.length > 6 ? ` and ${e.files.length - 6} more` : ''} <i>+${e.add}</i> <u>-${e.del}</u></p>` : ''}</div>`); fx('plug'); }
   else if (e.type === 'trouble') { working(null); if (e.out) signedOut(e.agent); else line('bad', esc(e.text)); } else if (e.type === 'note') line('ok', esc(e.text));
-  else if (e.type === 'idle') { working(null); if (e.stopped) line('ok', 'Stopped. What they finished is saved.'); $('.branch').textContent = e.branch ?? ''; $('#merge').hidden = !e.branch; $('#undo').hidden = !e.undo; if (e.undo) S.duo.worked = true; ship(); }
+  else if (e.type === 'idle') { working(null); if (e.stopped) line('ok', 'Stopped. What they finished is saved.'); $('.branch').textContent = e.branch ?? ''; $('#merge').hidden = !e.branch; $('#undo').hidden = !e.undo; }
 });
 async function signedOut(agent) { // sign in, or use another of your accounts, and the same message goes again
   const { on, list } = await api.accList().then((x) => (S.acc = x)[agent]); const me = list.find((x) => x.id === on); const others = list.filter((x) => x.id !== on).slice(0, 3);
@@ -496,6 +482,8 @@ function movable(el, t) {
   hold($('header', el), (x, y, o) => { el.style.left = `${Math.max(90 - o[4], Math.min(field.clientWidth - 90, o[2] + x))}px`; el.style.top = `${Math.max(0, Math.min(field.clientHeight - 44, o[3] + y))}px`; });
   hold($('.grip', el), (x, y, o) => { el.style.width = `${Math.max(260, o[4] + x)}px`; el.style.height = `${Math.max(150, o[5] + y)}px`; });
 }
+// The window says which account it is: claude, claude-b, codex-work. A conversation that came back keeps its title next to it
+function named(T, name, title) { T.name = name; const s = $('header > span', T.el); s.textContent = name || T.title; if (name && title) { const m = document.createElement('small'); m.textContent = title; s.append(m); } }
 async function openTerm(kind, resume, extra = {}) {
   if (!api.web && !S.project && !resume && !['tool', 'claude', 'codex'].includes(kind)) { toast('Open a folder first.'); return; }
   const t = new Terminal({ fontFamily: 'JBMono, Menlo, monospace', fontSize: 13, fontWeight: 400, lineHeight: 1.25, allowTransparency: true, cursorBlink: true, theme: { ...INK[kind === 'codex' ? 'codex' : 'claude'], background: '#00000000', cyan: '#5ec8ff', blue: '#7aa2ff', red: '#ff5a4d', cursorAccent: '#000000' } });
@@ -503,9 +491,9 @@ async function openTerm(kind, resume, extra = {}) {
   el.innerHTML = `<header><span>${esc(resume?.title || (NAMES[kind] ?? (kind === 'shell' ? 'Shell' : kind === 'tool' ? SHELF.find((t) => t.id === extra.tool).name : 'Shannon')))}</span>${['claude', 'codex'].includes(kind) ? `<button class="at" title="Bring it to the folder on screen"></button>${resume ? '' : '<span class="links"></span>'}` : ''}<button class="x" aria-label="Close terminal">×</button></header><div class="screen"></div><div class="tray" hidden></div><i class="grip"></i>`; field.append(el);
   const k = terms.size; const W = Math.min(640, field.clientWidth - 24); Object.assign(el.style, { left: `${Math.max(12, Math.min(30 + k * 54, field.clientWidth - W - 12))}px`, top: `${8 + k * 46}px`, width: `${W}px`, height: `${Math.max(200, Math.min(410, field.clientHeight - 130 - k * 20))}px`, zIndex: ++z });
   glass(el); t.open($('.screen', el)); fit.fit(); let id;
-  try { id = await api.termOpen({ kind, cols: t.cols, rows: t.rows, resume: resume?.id, ...extra }); } catch (e) { el.remove(); toast(esc(clean(e))); return; }
+  let who = ''; try { const o = await api.termOpen({ kind, cols: t.cols, rows: t.rows, resume: resume?.id, ...extra }); id = o?.id ?? o; who = o?.name ?? ''; } catch (e) { el.remove(); toast(esc(clean(e))); return; }
   if (!id) { el.remove(); t.dispose(); tidy(); return; } // left where it was
-  const T = { t, fit, el, kind, files: [], title: $('header > span', el).textContent }; terms.set(id, T); shown(T); chips(); t.onData((d) => { api.termWrite(id, d); if (d === '\r') $$('.chip.next', el).forEach((c) => c.classList.remove('next')); }); // big while you write about it, small once it is sent
+  const T = { t, fit, el, kind, files: [], title: $('header > span', el).textContent, name: '' }; if (who) named(T, who, resume?.title); terms.set(id, T); shown(T); chips(); t.onData((d) => { api.termWrite(id, d); if (d === '\r') $$('.chip.next', el).forEach((c) => c.classList.remove('next')); }); // big while you write about it, small once it is sent
   t.onResize(({ cols, rows }) => api.termResize(id, cols, rows)); new ResizeObserver(() => el.offsetWidth && fit.fit()).observe($('.screen', el)); t.focus(); fx('click'); tidy(); band();
   const at = $('.at', el); if (at) at.onclick = () => bring(id);
   $('.x', el).onclick = () => { api.termClose(id); t.dispose(); el.remove(); terms.delete(id); tidy(); band(); }; el.addEventListener('pointerdown', () => { el.style.zIndex = ++z; });
@@ -515,12 +503,11 @@ async function openTerm(kind, resume, extra = {}) {
 S.apart = store.get('apart', '') === 'yes'; S.peek = false;
 function pairs() {
   const need = S.peek || S.fresh || (!api.web && !S.project) || (S.agents && !api.web && !S.agents.claude.found); duoEl.hidden = !!S.apart && !need; $('#both').hidden = !duoEl.hidden;
-  const b = $('#ship'); if (duoEl.hidden) $('#tidy').before(b); else $('#merge').before(b); // the upload is for every way of working
 }
 const alone = () => { if (duoEl.hidden && !terms.size && S.view === 'terms' && !S.back) openTerm('claude'); };
 $('#apart').onclick = () => { if (S.duo.going || S.duo.linking) { toast('Wait until they finish.'); return; } S.peek = false; S.apart = true; store.set('apart', 'yes'); fx('click'); pairs(); alone(); tidy(); [...terms.values()].at(-1)?.t.focus(); };
 $('#both').onclick = () => { S.apart = false; store.set('apart', ''); fx('click'); pairs(); replay(duoEl, 'in-up'); hello(); tidy(); askBox.focus({ preventScroll: true }); };
-addEventListener('focus', () => { if (S.view === 'terms') { ship(); strays(); } });
+addEventListener('focus', () => { if (S.view === 'terms') strays(); });
 // A conversation that Claude Code took to the background is outside this app: one button brings it back
 async function strays() {
   const b = $('#fetch'); const l = await api.termOutside().catch(() => []); const x = l[0]; b.hidden = !x; if (!x) return; b.textContent = `Bring back ${x.name ? `“${x.name.length > 34 ? `${x.name.slice(0, 33)}…` : x.name}”` : 'your conversation'}`; b.title = 'It is running outside sadnji';
@@ -539,7 +526,7 @@ function tidy(all) {
   a.forEach(({ el }, i) => { el.dataset.set = '1'; el.classList.add('glide'); Object.assign(el.style, { left: `${30 + (i % c) * (w + 16)}px`, top: `${4 + Math.floor(i / c) * (h + 16)}px`, width: `${w}px`, height: `${h}px` }); setTimeout(() => { el.classList.remove('glide'); hang(el); }, 700); });
 }
 $('#tidy').onclick = () => tidy(true); $('#tidy').title = 'Puts the windows back in order'; movable(duoEl);
-function band() { const n = { claude: 0, codex: 0, shell: 0, shannon: 0, tool: 0 }; for (const t of terms.values()) n[(t.as ?? t.kind).split('-')[0]]++; fig.want = [S.duo.busy === 'claude' ? 1 : n.claude ? 0.5 : 0.15, S.duo.busy === 'codex' ? 1 : n.codex ? 0.5 : 0.15, 0]; const [a, b] = $$('.band span'); a.textContent = Object.entries(n).filter((x) => x[1]).map(([k, v]) => `${k} ${v}`).join('  ') || (S.duo.busy ? `${S.duo.busy} working` : 'ready'); b.textContent = `wind ${Math.round(Math.min(1, fig.wind ?? 0) * 100)}%`; }
+function band() { const n = { claude: 0, codex: 0, shell: 0, shannon: 0, tool: 0 }; for (const t of terms.values()) n[(t.as ?? t.kind).split('-')[0]]++; fig.want = [S.duo.busy === 'claude' ? 1 : n.claude ? 0.5 : 0.15, S.duo.busy === 'codex' ? 1 : n.codex ? 0.5 : 0.15, 0]; const [a, b] = $$('.band span'); a.textContent = [...new Set([...terms.values()].map((t) => t.name || (t.kind === 'tool' ? t.title.toLowerCase() : t.kind.split('-')[0])))].join('  ') || (S.duo.busy ? `${S.duo.busy} working` : 'ready'); b.textContent = `wind ${Math.round(Math.min(1, fig.wind ?? 0) * 100)}%`; }
 setInterval(() => S.view === 'terms' && band(), 400);
 api.onTerm((e) => { if (e.data && terms.has(e.id)) terms.get(e.id).heard = Date.now(); if (e.data) fig.stir(Math.min(0.3, 0.03 + e.data.length / 3000)); const T = terms.get(e.id); if (!T) { if (e.data) setTimeout(() => terms.get(e.id)?.t.write(e.data), 80); } else if (e.exit) { T.t.write('\r\n\x1b[90mClosed\x1b[0m'); T.el.classList.add('off'); } else T.t.write(e.data); });
 
@@ -644,16 +631,16 @@ function go(id) {
   // It changes in the same frame as the click. Coming out of hidden is what starts each piece's entrance, so nothing has to be measured.
   $$('.view').forEach((v) => { v.hidden = v !== next; }); document.body.classList.add('hop'); clearTimeout(S.hop); S.hop = setTimeout(() => document.body.classList.remove('hop'), 420);
   if (id === 'rack') { busy(); ropes.size(); ropes.settle(); ropes.follow(700); }
-  if (id === 'terms') { band(); S.peek = false; hello(); tidy(); alone(); strays(); if (duoEl.hidden) { [...terms.values()].at(-1)?.t.focus(); ship(); } else askBox.focus({ preventScroll: true }); terms.forEach((t) => t.fit.fit()); }
+  if (id === 'terms') { band(); S.peek = false; hello(); tidy(); alone(); strays(); if (duoEl.hidden) { [...terms.values()].at(-1)?.t.focus(); } else askBox.focus({ preventScroll: true }); terms.forEach((t) => t.fit.fit()); }
   if (id === 'mix') openMix(); if (id === 'dash') showDash(); if (id === 'sec') showSec(); if (id === 'queue') { later.draw(); later.show(); } if (id === 'usage') showUsage(); glass(next); rehang(); blobs();
 }
 $$('[data-view]').forEach((b) => { b.onclick = () => { fx('click'); open1(b.dataset.view); }; });
 addEventListener('keydown', (e) => { if (S.view && (e.metaKey || e.ctrlKey) && e.key >= '1' && e.key <= '6') { e.preventDefault(); open1(['terms', 'rack', 'queue', 'dash', 'sec', 'usage'][e.key - 1]); } if (e.key === 'Escape') shut(); });
 stage.addEventListener('click', (e) => { const j = e.target.closest('.jack'); if (j?.dataset.dir === 'in' && ropes.armed) ropes.tap(j); });
 
-function setProject(p) { const moved = S.project?.root !== p.root; S.project = p; if (moved) { cmd.value = tests.value = store.get(`cmd:${p.root}`, null) ?? p.test ?? ''; talk.innerHTML = ''; S.duo.links = []; chips(); $('.branch').textContent = ''; $('#merge').hidden = $('#undo').hidden = $('#ship').hidden = true; S.duo.worked = false; hello(); again().then(alone); ship(); } $('#pick').textContent = nameOf(p.root); $('#pick').title = `${p.root}, on ${p.branch}`; refresh(); if (S.view === 'dash') speak(title(), false, dashSay); if (S.view === 'queue') later.show(); }
+function setProject(p) { const moved = S.project?.root !== p.root; S.project = p; if (moved) { cmd.value = tests.value = store.get(`cmd:${p.root}`, null) ?? p.test ?? ''; talk.innerHTML = ''; S.duo.links = []; chips(); $('.branch').textContent = ''; $('#merge').hidden = $('#undo').hidden = true; hello(); again().then(alone); } $('#pick').textContent = nameOf(p.root); $('#pick').title = `${p.root}, on ${p.branch}`; refresh(); if (S.view === 'dash') speak(title(), false, dashSay); if (S.view === 'queue') later.show(); }
 // The app follows them: another project, or a folder that is not there any more
-function leave() { S.project = null; talk.innerHTML = ''; S.duo.links = []; S.duo.worked = false; chips(); $('.branch').textContent = ''; $('#merge').hidden = $('#undo').hidden = $('#ship').hidden = true; $('#pick').textContent = 'Open a folder'; $('#pick').title = ''; reset(); hello(); if (S.view === 'terms') tidy(); if (S.view === 'dash') speak(title(), false, dashSay); if (S.view === 'queue') later.show(); }
+function leave() { S.project = null; talk.innerHTML = ''; S.duo.links = []; chips(); $('.branch').textContent = ''; $('#merge').hidden = $('#undo').hidden = true; $('#pick').textContent = 'Open a folder'; $('#pick').title = ''; reset(); hello(); if (S.view === 'terms') tidy(); if (S.view === 'dash') speak(title(), false, dashSay); if (S.view === 'queue') later.show(); }
 api.onProject((e) => {
   if (e.gone) { leave(); toast(`${esc(e.gone)} is not on this computer any more. Choose another folder.`, 7000); return; }
   const key = `links:${e.project.root}`; let l = []; try { l = JSON.parse(store.get(key, '[]')); } catch { /* none */ } store.set(key, JSON.stringify([...new Set([...l, ...e.links])])); // what was linked comes along
@@ -672,8 +659,7 @@ async function bring(id, quiet) {
 async function move() { for (const x of await api.termAway().catch(() => [])) if (terms.has(x.id)) await bring(x.id, true); }
 // A plain shell turns into Claude or Codex, with its account, while one of them runs inside it
 api.onShell((e) => {
-  const T = terms.get(e.id); if (!T) return; T.as = e.agent || null; const s = $('header > span', T.el);
-  if (e.agent) { s.textContent = NAMES[e.agent]; if (e.show) { const m = document.createElement('small'); m.textContent = e.name; s.append(m); } } else s.textContent = T.title;
+  const T = terms.get(e.id); if (!T) return; T.as = e.agent || null; named(T, e.name ?? '');
   T.el.classList.toggle('by-codex', e.agent === 'codex' || (!e.agent && T.kind === 'codex')); T.t.options.theme = { ...T.t.options.theme, ...INK[e.agent === 'codex' || (!e.agent && T.kind === 'codex') ? 'codex' : 'claude'] }; band();
 });
 api.onWhere((e) => { const T = terms.get(e.id); if (T) { const s = $('.at', T.el); if (s) s.textContent = e.name ? `in ${e.name}` : ''; } });
@@ -695,7 +681,7 @@ document.fonts.ready.then(() => { const h = $('#intro h1'); if (h) decode(h, NAM
 document.fonts.ready.then(() => { blobs(); ropes.follow(600); });
 (async () => {
   if (api.web) $('#pick').hidden = true;
-  const i = await api.info(); S.agents = i.agents; S.platform = i.platform; document.body.classList.toggle('mac', i.platform === 'darwin'); hello(); Promise.all([api.accList(), api.modelOn(), api.duoPlace()]).then(([x, b, p]) => { S.acc = x; S.brain = b; S.place = p; names1(); leads(); ship(); }).catch(() => {});
+  const i = await api.info(); S.agents = i.agents; S.platform = i.platform; document.body.classList.toggle('mac', i.platform === 'darwin'); hello(); Promise.all([api.accList(), api.modelOn(), api.duoPlace()]).then(([x, b, p]) => { S.acc = x; S.brain = b; S.place = p; names1(); leads(); }).catch(() => {});
   for (const a of ['claude', 'codex']) { mod(a).title = i.agents[a].version ?? ''; if (!i.agents[a].found) $('.now', mod(a)).textContent = 'Not installed on this computer.'; }
   if (i.project) setProject(i.project); locks(); blobs(); learnTools(); setTimeout(() => { api.usage(30).then((u) => { S.use ??= u; }).catch(() => {}); }, 2500); // read before it is asked for
 })();

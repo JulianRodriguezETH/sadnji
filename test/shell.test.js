@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { mkdirSync, mkdtempSync, realpathSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { Here, agentOf, below, label, scan, variable } from '../src/core/shell.js';
+import { Here, agentOf, below, nameOf, scan, variable } from '../src/core/shell.js';
 
 const home = realpathSync(mkdtempSync(path.join(os.tmpdir(), 'sh-'))); const at = (...p) => path.join(home, ...p);
 for (const d of ['Documents/rings/.git', 'Documents/beardbot/.git', 'Documents/plain']) mkdirSync(at(d), { recursive: true });
@@ -46,9 +46,7 @@ test('the project follows the shell: cd into another one moves it, a plain folde
   h.apply({ cwd: rings, agent: 'claude', config: bee }); assert.equal(h.root, rings); assert.deepEqual(h.live, { agent: 'claude', config: bee });
   h.apply(null); assert.equal(h.root, rings); h.apply({ cwd: null, agent: null, config: null }); assert.equal(h.at.cwd, rings, 'no folder read: it stays where it was'); assert.equal(h.live.agent, null);
 });
-test('the name of the account of a shell', () => {
-  const list = [{ id: 'default', name: 'main', dir: null }, { id: '.claude-b', name: 'b', dir: bee }];
-  assert.deepEqual(label(list, 'claude', bee), { name: 'b', show: true }); assert.deepEqual(label(list, 'claude', null), { name: 'main', show: true });
-  assert.deepEqual(label([list[0]], 'claude', null), { name: 'main', show: false }, 'one account only: no name');
-  assert.deepEqual(label([list[0]], 'claude', at('.claude-new')), { name: 'new', show: true }, 'an account the list does not know yet');
+test('a window is called like the folder of its account', () => {
+  assert.equal(nameOf('claude', null, home), 'claude'); assert.equal(nameOf('claude', at('.claude'), home), 'claude'); assert.equal(nameOf('claude', bee, home), 'claude-b'); assert.equal(nameOf('claude', at('.claude_work'), home), 'claude-work');
+  assert.equal(nameOf('codex', at('.codex-trabajo'), home), 'codex-trabajo'); assert.equal(nameOf('codex', undefined, home), 'codex'); assert.equal(nameOf('claude', '/opt/accounts/team', home), 'claude-team');
 });

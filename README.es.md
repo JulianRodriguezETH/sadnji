@@ -16,7 +16,7 @@ El que dirige no puede editar archivos mientras decide y revisa. Él piensa y le
 
 El botón junto al mensaje cambia quién dirige: Claude, Codex o **Side by side**, donde Claude va primero y Codex ve su respuesta y su cambio, corrige lo que esté mal y sigue. Empieza con `@claude` o `@codex` para hablar solo con uno. Para usar siempre solo a Claude o a Codex, cierra la terminal compartida con su ×; **Both** la trae de vuelta.
 
-La carpeta de arriba a la derecha sigue el trabajo. Si Claude o Codex, en su propia ventana, se van a otro proyecto, la app va con ellos y con lo que enlazaste. Una shell hace lo mismo cuando entras con `cd` a otro proyecto, y si abres Claude o Codex dentro, su ventana toma ese nombre y el de la cuenta que usa. Si borras la carpeta, sale de la pantalla. Y si eliges una carpeta tú, tus ventanas van contigo: Claude se muda con su conversación.
+La carpeta de arriba a la derecha sigue el trabajo. Si Claude o Codex, en su propia ventana, se van a otro proyecto, la app va con ellos y con lo que enlazaste. Una shell hace lo mismo cuando entras con `cd` a otro proyecto, y si abres Claude o Codex dentro, su ventana toma el nombre de la cuenta que usa. Cada ventana dice qué cuenta es: `claude`, o `claude-b` para la que está en `~/.claude-b`. Si borras la carpeta, sale de la pantalla. Y si eliges una carpeta tú, tus ventanas van contigo: Claude se muda con su conversación.
 
 Una conversación no se sale de la app: la flecha izquierda de Claude Code, que la manda a segundo plano, aquí está apagada. Si ya tienes una afuera, **Bring back** la trae con todo lo que se habló.
 
@@ -26,7 +26,6 @@ Arrastra o pega una imagen o un archivo y lo ves ahí mismo, en miniatura; haz c
 
 - **Tu carpeta es donde se construye.** Trabajan en el proyecto mismo, por turnos, así que ves cada cambio en el momento. Lo que tenías a medias recibe antes su propio commit, y cada turno después es otro commit.
 - **Undo** deshace todo lo que hizo el último mensaje, y nunca lo que tú cambiaste después.
-- **Upload to GitHub** aparece cuando la carpeta tiene algo que GitHub no tiene. Primero corren tus pruebas y, si [Gitleaks](https://github.com/gitleaks/gitleaks) está instalado, busca claves. Si algo falla, pregunta antes de seguir. Nunca fuerza una subida. Si el proyecto aún no está en GitHub, crea un repositorio privado con `gh`, el programa de GitHub.
 - Los secretos como `.env` y los archivos de claves quedan fuera de todos los commits, salvo que ya estuvieran en el historial del proyecto.
 - **Cualquier cuenta.** Pulsa **Claude** o **Codex** para elegir con qué usuario trabaja. La app encuentra las de este equipo (`~/.claude`, `~/.claude-trabajo`, `~/.codex-b`…), y puedes añadir otra e iniciar sesión. Lee el nombre de la cuenta, nunca las claves.
 - **Cualquier modelo.** El mismo menú elige el modelo: Fable, Opus, Sonnet o Haiku para Claude, siempre el más nuevo de cada uno, y para Codex la lista que él da para tu cuenta. También puedes escribir otro nombre. Vale para la terminal, la mezcladora y la cola, y la app lo recuerda.

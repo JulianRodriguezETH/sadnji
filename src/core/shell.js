@@ -58,9 +58,8 @@ export class Here {
   async look() { return this.root; }
 }
 
-/** The name of the account an agent runs with: [name, whether to show it]. The usual one only shows when there are more. */
-export function label(list, agent, config) {
-  const own = config ? list.find((a) => a.dir === config) : list.find((a) => a.dir === null);
-  const name = own?.name ?? (config ? path.basename(config).replace(/^\.?(claude|codex)[-_]?/, '') || 'shell' : 'main');
-  return { name, show: !!config || list.length > 1 };
+/** What a window is called: the name of its account's folder, .claude-b, without the dot. The usual account is just claude. */
+export function nameOf(agent, config, home = os.homedir()) {
+  if (!config || path.resolve(config) === path.join(home, `.${agent}`)) return agent;
+  const own = path.basename(config).replace(/^\.?(?:(?:claude|codex)[-_])?/, ''); return `${agent}-${own || 'shell'}`.slice(0, 40);
 }

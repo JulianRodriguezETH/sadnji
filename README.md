@@ -16,7 +16,7 @@ The one in charge cannot edit files while it decides and checks. It thinks and r
 
 The button next to the message changes who leads: Claude, Codex, or **Side by side**, where Claude goes first and Codex sees the answer and the change, fixes what is wrong and carries on. Start a message with `@claude` or `@codex` to talk to only one. To use Claude or Codex alone all the time, close the shared terminal with its ×; **Both** brings it back.
 
-The folder at the top right follows the work. If Claude or Codex, in a window of their own, go to another project, the app goes there with what you linked. A shell does the same when you `cd` into another project, and if you start Claude or Codex inside it, its window takes that name and the account it uses. If you delete the folder, it leaves the screen. And if you choose a folder yourself, your windows come too: Claude moves there with its conversation.
+The folder at the top right follows the work. If Claude or Codex, in a window of their own, go to another project, the app goes there with what you linked. A shell does the same when you `cd` into another project, and if you start Claude or Codex inside it, its window takes the name of the account it uses. Every window says which account it is: `claude`, or `claude-b` for the one in `~/.claude-b`. If you delete the folder, it leaves the screen. And if you choose a folder yourself, your windows come too: Claude moves there with its conversation.
 
 A conversation stays inside the app: the left arrow of Claude Code, which sends it to the background, is off here. If you already have one outside, **Bring back** brings it in with everything that was said.
 
@@ -26,7 +26,6 @@ Drop or paste a picture or a file and you see it right there; click to see it bi
 
 - **Your folder is where things get built.** They work in the project itself, taking turns, so you see every change as it happens. What you had half done gets a commit of its own first, and every turn after that is a commit too.
 - **Undo** takes back everything the last message did, and never what you changed after it.
-- **Upload to GitHub** shows up when the folder has something GitHub does not. Your tests run first, and if [Gitleaks](https://github.com/gitleaks/gitleaks) is installed it looks for keys. If something fails it asks before going on. It never forces a push. If the project is not on GitHub yet, it makes a private repository with GitHub's own program, `gh`.
 - Secrets such as `.env` and key files are left out of every commit, unless they were already in the project's history.
 - **Any account.** Click **Claude** or **Codex** to choose which login it uses. The app finds the ones on this computer (`~/.claude`, `~/.claude-work`, `~/.codex-b`…), and you can add another and sign in. It reads the account name, never the keys.
 - **Any model.** The same menu chooses the model: Fable, Opus, Sonnet or Haiku for Claude, always the newest of each, and for Codex the list it gives for your account. You can also write another name. The choice is used in the terminal, the mixer and the queue, and is remembered.
@@ -134,7 +133,7 @@ Drag the cables to change who does what. The sentence at the top always says wha
 - Reviewers get read access only. The app never turns off either CLI's own permissions or sandbox.
 - A folder without git works too: one press gives it a first commit, and nothing but `.git` is added to it. Secrets such as `.env` and files over 50 MB are left out.
 - An agent that goes silent does not hold everything up. If it hangs before doing any work it is started once more, and if it hangs later it is stopped and the app says so.
-- It uses the CLIs you already have, signed in the way you already are. It never sees your keys and has no server. It uploads only when you press the button. The one request it makes by itself is to GitHub, for the star counts in the dashboard, at most every ten minutes and only while it is open. Semgrep downloads its rules from its own registry.
+- It uses the CLIs you already have, signed in the way you already are. It never sees your keys and has no server. It uploads nothing by itself: that is between you and Claude or Codex, or a command in a shell. The one request it makes by itself is to GitHub, for the star counts in the dashboard, at most every ten minutes and only while it is open. Semgrep downloads its rules from its own registry.
 
 Some limits to know about. Tests run on your machine with your permissions, on code an agent wrote. A mix is only as good as its tests: passing means no test failed, not that nothing is wrong. To run tests, the app copies `node_modules`, `.venv` or `vendor` from your folder into a temporary one. And the agents start from your last commit, so uncommitted work is not included.
 
