@@ -48,7 +48,7 @@ $('#app').innerHTML = `
 <div class="bg"></div><div id="nerves" aria-hidden="true"></div><div id="scene" hidden><div class="plane"><div></div><div class="low"><p>Use Claude Code or Codex<br>in any folder and it will<br>show up here.</p></div></div></div><canvas id="fig" aria-hidden="true"></canvas>
 <div id="intro"><h1 aria-label="${NAME}">${NAME}</h1><button id="enter" aria-label="Enter"><span class="halo"><canvas></canvas><b>E</b></span><b>nter</b></button></div>
 <div id="grab"></div><div class="top"><div class="brand">${NAME}</div>
-  <nav class="seg px"><i class="blob"></i>${[['terms', 'Terminal'], ['rack', 'Mixer'], ['queue', 'Queue'], ['dash', 'Dashboard'], ['sec', 'Security'], ['usage', 'Usage']].map(([id, n]) => `<button data-view="${id}">${n}</button>`).join('')}</nav>
+  <nav class="seg px"><i class="blob"></i>${[['terms', 'Terminal'], ['rack', 'Mixer'], ['dash', 'Dashboard'], ['sec', 'Security'], ['usage', 'Usage']].map(([id, n]) => `<button data-view="${id}">${n}</button>`).join('')}</nav>
   <div class="right"><button id="pick" class="key soft">Open a folder</button><div class="sound px"><button id="mute" aria-label="Sound"></button><input id="vol" type="range" min="0" max="1" step="0.01" aria-label="Volume"></div></div></div>
 <main>
   <div class="view" id="v-dash" hidden><form class="lead" id="seek"><p class="say"></p><p class="key1" id="when"></p><input type="search" id="find" aria-label="Search GitHub" placeholder="Search GitHub" spellcheck="false"></form>
@@ -63,9 +63,8 @@ $('#app').innerHTML = `
     </div><canvas aria-hidden="true"></canvas></div>
     <div class="dock"><div class="arr in-up" hidden></div><div><label class="tests"><span>How do you run your tests?</span><input type="text" id="tests" placeholder="npm test" title="The command that runs your tests. With it, the best mix is found for you." spellcheck="false"></label><div class="seg px" id="ways" role="group" aria-label="Ways to work together" hidden><i class="blob"></i>${PATCHES.map((p) => `<button data-patch="${p.id}" title="${p.hint}">${p.name}</button>`).join('')}</div><button id="more" class="key soft">Other ways</button><button id="addtest" class="key soft">Add test</button></div></div>
   </div>
-  <div class="view" id="v-terms" hidden><p class="band"><span></span><span></span></p><div class="field"><section class="term pair glass in-up"><header><button class="who1 claude" data-acc="claude" aria-haspopup="true" title="Change the Claude account"><b>Claude</b><small></small></button><button class="who1 codex" data-acc="codex" aria-haspopup="true" title="Change the Codex account"><b>Codex</b><small></small></button><span class="links"></span><em class="branch"></em><button class="key soft" id="undo" hidden>Undo</button><button class="key" id="merge" hidden>Save to my folder</button><button class="x" id="apart" aria-label="Close the shared terminal" title="Close it and use one alone">×</button></header><div class="talk" aria-live="polite" tabindex="0"></div><div class="tray" hidden></div><form id="ask"><i>&gt;</i><textarea rows="1" aria-label="Message for Claude and Codex" placeholder="Write to both" spellcheck="false"></textarea><button class="key soft" type="button" id="lead"></button><button class="key soft" id="go" hidden>Stop</button></form><i class="grip"></i></section></div><div class="dock"><div><button class="btn" id="fetch" hidden></button><div class="seg px"><button id="both" hidden>Both</button><button data-term="claude">Claude alone</button><button data-term="codex">Codex alone</button><button data-term="shell">Shell</button></div><button class="key soft" id="tidy" hidden>Tidy</button></div></div></div>
+  <div class="view" id="v-terms" hidden><p class="band"><span></span><span></span></p><div class="field"><section class="term pair glass in-up"><header><button class="who1 claude" data-acc="claude" aria-haspopup="true" title="Change the Claude account"><b>Claude</b><small></small></button><button class="who1 codex" data-acc="codex" aria-haspopup="true" title="Change the Codex account"><b>Codex</b><small></small></button><span class="links"></span><em class="branch"></em><button class="key soft" id="undo" hidden>Undo</button><button class="key" id="merge" hidden>Save to my folder</button><button class="x" id="apart" aria-label="Close the shared terminal" title="Close it and use one alone">×</button></header>${queueHtml}<div class="talk" aria-live="polite" tabindex="0"></div><div class="tray" hidden></div><form id="ask"><i>&gt;</i><textarea rows="1" aria-label="Message for Claude and Codex" placeholder="Write to both" spellcheck="false"></textarea><button class="key soft" type="button" id="lead"></button><button class="key soft" id="go" hidden>Stop</button></form><i class="grip"></i></section></div><div class="dock"><div><button class="btn" id="fetch" hidden></button><div class="seg px"><button id="both" hidden>Both</button><button data-term="claude">Claude alone</button><button data-term="codex">Codex alone</button><button data-term="shell">Shell</button></div><button class="key soft" id="tidy" hidden>Tidy</button></div></div></div>
   <div class="view" id="v-sec" hidden><p class="say" aria-live="polite"></p><div class="secs"><section class="glass finds in-up"><ul></ul></section></div><div class="dock"><form class="px pent in-up" hidden><b>Shannon</b><span>It attacks your running app for real. A full run takes over an hour and spends API credit.</span><input type="text" id="target" aria-label="Address of your app" placeholder="http://localhost:3000" spellcheck="false"><label><input type="checkbox" id="own"> This app is mine, and it is not production.</label><div><button class="key" id="attack">Start</button><button class="key soft" type="button" id="pentset">Set up</button><button class="key soft" type="button" id="pentx">Close</button></div></form><div class="row"><button class="key" id="scan">Scan the project</button><button class="key soft" id="pent">Pentest my app</button></div></div></div>
-  ${queueHtml}
   <div class="view" id="v-usage" hidden></div>
   <div class="view" id="v-mix" hidden><p class="say"></p><div class="deck"><div class="stems px in-up"></div><div class="code glass in-up"><pre tabindex="0"></pre><div class="pairs" hidden></div><label class="cmdline"><i>Tested with</i><input type="text" id="mixcmd" aria-label="Test command" placeholder="the command that runs your tests" spellcheck="false"></label></div></div>
     <div class="dock"><div class="fader in-up"><div class="end" data-s="claude"><i class="lamp"></i><b>Claude</b><small></small></div><div class="track" role="slider" tabindex="0" aria-label="Blend between Claude and Codex" aria-valuemin="0" aria-valuemax="100"><i class="cap"></i></div><div class="end" data-s="codex"><i class="lamp"></i><b>Codex</b><small></small></div></div>
@@ -83,7 +82,7 @@ function blobs() { // the light that slides under the chosen item
 }
 addEventListener('resize', () => { blobs(); if (S.view === 'terms') tidy(); });
 const bg = $('.bg');
-const CAM = { dash: 'scale(1.16) translate(0,4%)', mix: 'scale(1.3) translate(8%,-1%)', sec: 'scale(1.55) translate(0,-9%)', rack: 'scale(1.02)', terms: 'scale(1.5) translate(-13%,7%)', map: 'scale(1.3) translate(0,-5%)', usage: 'scale(1.42) translate(9%,-11%)', queue: 'scale(1.5) translate(13%,5%)' }; // where the camera goes for each view
+const CAM = { dash: 'scale(1.16) translate(0,4%)', mix: 'scale(1.3) translate(8%,-1%)', sec: 'scale(1.55) translate(0,-9%)', rack: 'scale(1.02)', terms: 'scale(1.5) translate(-13%,7%)', map: 'scale(1.3) translate(0,-5%)', usage: 'scale(1.42) translate(9%,-11%)' }; // where the camera goes for each view
 let drift = 0; addEventListener('pointermove', (e) => { // only on the first screen: elsewhere the picture stays still and the glass is free
   if (S.view || drift || calm.matches || e.pointerType === 'touch') return;
   drift = requestAnimationFrame(() => { drift = 0; bg.style.setProperty('--px', `${(0.5 - e.clientX / innerWidth) * 22}px`); bg.style.setProperty('--py', `${(0.5 - e.clientY / innerHeight) * 14}px`); });
@@ -402,11 +401,11 @@ function hello() {
   pairs();
   if (S.fresh) { // a folder with no history: one press and it has a starting point
     talk.innerHTML = ''; const r = line('hi', `${esc(S.fresh)} has no history yet. It needs a starting point, so you can always go back. Your files stay where they are.<br><button class="key">Start it here</button> <button class="key soft">Not now</button>`); const [yes, no] = $$('button', r); no.onclick = () => { S.fresh = null; hello(); };
-    yes.onclick = async () => { yes.disabled = no.disabled = true; try { const p = await api.beginProject(); S.fresh = null; reset(); setProject(p); move(); hello(); fx('plug'); if (p.heavy.length) toast(`Too big for the history, so they will not see it: ${esc(p.heavy.slice(0, 3).join(', '))}${p.heavy.length > 3 ? ' and more' : ''}.`, 9000); askBox.focus({ preventScroll: true }); } catch (e) { toast(esc(clean(e)), 9000); yes.disabled = no.disabled = false; } }; return;
+    yes.onclick = async () => { yes.disabled = no.disabled = true; try { const p = await api.beginProject(); S.fresh = null; reset(); setProject(p); move(); hello(); offer(); fx('plug'); if (p.heavy.length) toast(`Too big for the history, so they will not see it: ${esc(p.heavy.slice(0, 3).join(', '))}${p.heavy.length > 3 ? ' and more' : ''}.`, 9000); askBox.focus({ preventScroll: true }); } catch (e) { toast(esc(clean(e)), 9000); yes.disabled = no.disabled = false; } }; return;
   }
   if (talk.childElementCount && !$('.hi', talk)) return; talk.innerHTML = ''; const gone = ['claude', 'codex'].filter((a) => S.agents && !S.agents[a].found && !api.web);
-  line('hi', api.web || S.project ? `Both are here${S.project ? `, in ${esc(nameOf(S.project.root))}` : ''}. ${ways2()} ${ways3()} Start with @claude or @codex to talk to one.` : 'Choose the project they will work on.<br><button class="key" id="where">Open a folder</button>'); for (const g of gone) { const r = line('hi bad', `${NAMES[g]} is not installed on this computer.<br><button class="key">Install it</button><span class="step"></span>`); $('button', r).onclick = (e) => fetchAgent(g, r, e.currentTarget); }
-  const w = $('#where'); if (w) w.onclick = () => $('#pick').click();
+  line('hi', api.web || S.project ? `Both are here${S.project ? `, in ${esc(nameOf(S.project.root))}` : ''}. ${ways2()} ${ways3()} Start with @claude or @codex to talk to one. Drop a CLAUDE.md or an AGENTS.md and they build what it says.` : 'Choose the project they will work on.<br><button class="key" id="where">Open a folder</button>'); for (const g of gone) { const r = line('hi bad', `${NAMES[g]} is not installed on this computer.<br><button class="key">Install it</button><span class="step"></span>`); $('button', r).onclick = (e) => fetchAgent(g, r, e.currentTarget); }
+  const w = $('#where'); if (w) w.onclick = () => $('#pick').click(); ready();
 }
 // Accounts: pick any Claude or Codex login of this computer, or add one
 leads();
@@ -431,17 +430,37 @@ askBox.oninput = grow; askBox.onkeydown = (e) => { if (e.key === 'Escape' && S.d
 const sending = (on) => { $('#go').hidden = !on; };
 // Pictures and files: drop them or paste them, see them, and they go with the next message
 const tray = $('.tray'); S.duo.files = [];
-const lay = (x) => { const b = chip(x, () => { S.duo.files = S.duo.files.filter((y) => y !== x); b.remove(); tray.hidden = !S.duo.files.length; askBox.focus(); }); tray.append(b); tray.hidden = false; tray.scrollLeft = 1e6; };
-async function attach(files) { for (const f of files) { if (S.duo.files.length >= 10) { toast('Ten files at a time.'); break; } try { const x = await read(f, api); S.duo.files.push(x); lay(x); fx('plug'); } catch (e) { toast(esc(clean(e))); } } askBox.focus(); }
+const lay = (x) => { const b = chip(x, () => { S.duo.files = S.duo.files.filter((y) => y !== x); b.remove(); tray.hidden = !S.duo.files.length; askBox.focus(); offer(); }); tray.append(b); tray.hidden = false; tray.scrollLeft = 1e6; };
+async function attach(files) { for (const f of files) { if (S.duo.files.length >= 10) { toast('Ten files at a time.'); break; } try { const x = await read(f, api); S.duo.files.push(x); lay(x); fx('plug'); } catch (e) { toast(esc(clean(e))); } } askBox.focus(); offer(); }
 async function hand(T, files) { // a terminal of its own: the path is typed for you, and the picture stays in sight
   for (const f of files) try { const x = await read(f, api); const b = chip(x, () => { T.files = T.files.filter((y) => y !== x); b.remove(); bar.hidden = !bar.childElementCount; T.t.focus(); }); const bar = $('.tray', T.el); b.classList.add('next'); bar.append(b); bar.hidden = false; bar.scrollLeft = 1e6; x.el = b; x.old = numbers(T.t); T.files.push(x); T.t.paste(`${forShell(x.path, S.platform === 'win32')} `); fx('plug'); if (x.url) await new Promise((ok) => { x.ok = ok; setTimeout(ok, 1500); }); } catch (e) { toast(esc(clean(e))); }
   T.t.focus();
 }
-catchDrops({ where: (t) => (S.view === 'queue' ? later.bar : S.view !== 'terms' ? null : t.closest?.('.term') ?? (duoEl.hidden ? [...terms.values()].at(-1)?.el ?? null : pairEl)), give: (el, files) => { if (el === later.bar) { later.take(files); return; } const T = [...terms.values()].find((x) => x.el === el); if (T) hand(T, files); else attach(files); } });
+catchDrops({ where: (t) => (S.view !== 'terms' ? null : t.closest?.('.term') ?? (duoEl.hidden ? [...terms.values()].at(-1)?.el ?? null : pairEl)), give: (el, files) => { const T = [...terms.values()].find((x) => x.el === el); if (T) hand(T, files); else attach(files); } });
 $('#ask').onsubmit = async (e) => {
   e.preventDefault(); if (S.duo.going) { if (e.submitter) api.duoStop(); return; } const text = askBox.value.trim(); const files = S.duo.files; if (!text && !files.length) return; if (!api.web && !S.project) { $('#pick').click(); return; }
-  $$('.hi', talk).forEach((x) => x.remove()); const said = line('you', esc(text)); if (files.length) { const p = document.createElement('div'); p.className = 'shots'; p.append(...files.map((x) => chip(x))); said.append(p); talk.scrollTop = talk.scrollHeight; } S.duo.files = []; tray.innerHTML = ''; tray.hidden = true; askBox.value = ''; grow(); S.duo.going = true; sending(true); fx('click'); try { S.duo.plan = null; await api.duoSend(text, files.map((x) => x.id), { lead: S.lead, cmd: cmd.value }); } catch (err) { if (!/Nobody could/.test(clean(err))) line('bad', esc(clean(err))); } S.duo.going = false; working(null); sending(false);
+  if (S.later?.busy()) { toast('They are building a project here. Stop it first, or open Claude or Codex alone.', 6000); return; } if (!text && $('.ln.which', talk)) { $('.ln.which .key', talk).focus(); return; } askBox.value = ''; grow(); await tell(text, files, { lead: S.lead });
 };
+const empty = () => { S.duo.files = []; tray.innerHTML = ''; tray.hidden = true; };
+async function tell(text, files, { lead, shows = text }) {
+  $$('.hi,.which', talk).forEach((x) => x.remove()); const said = line('you', esc(shows)); if (files.length) { const p = document.createElement('div'); p.className = 'shots'; p.append(...files.map((x) => chip(x))); said.append(p); talk.scrollTop = talk.scrollHeight; } empty(); S.duo.going = true; sending(true); fx('click'); try { S.duo.plan = null; await api.duoSend(text, files.map((x) => x.id), { lead, cmd: cmd.value }); } catch (err) { if (!/Nobody could/.test(clean(err))) line('bad', esc(clean(err))); } S.duo.going = false; working(null); sending(false);
+}
+// A file such as CLAUDE.md, dropped without a word, can be two things: a project from nothing, which gets the bar, or something for the one that is open
+const SPEC = /\.(md|markdown|mdx)$/i; const ADD = 'Add to this project what the attached file describes. Look first at what is already there, keep what works, and change only what this needs. Answer in the language of the file.';
+async function offer() {
+  const files = S.duo.files; const key = () => S.duo.files.map((x) => x.id).join(); const was = key(); const drop = () => { const r = $('.ln.which', talk); if (r) { r.remove(); if (!talk.childElementCount) hello(); } };
+  if (!files.length || files.length > 3 || !files.every((x) => SPEC.test(x.name)) || askBox.value.trim() || S.duo.going || S.later?.busy()) { drop(); return; }
+  const at = await api.qWhere(files.map((x) => x.id)).catch(() => null); if (key() !== was || askBox.value.trim()) return; drop(); if (!at?.name) return; $$('.hi', talk).forEach((x) => x.remove());
+  const here = S.project ? nameOf(S.project.root) : api.web ? 'this project' : ''; const add = here ? `<button class="key${at.bare ? ' soft' : ''}" data-add>Add it to ${esc(here)}</button>` : ''; const all = `<button class="key${at.bare || !add ? '' : ' soft'}" data-new>New project${at.name === here ? '' : `, in ${esc(at.name)}`}</button>`;
+  const r = line('which', `Is it a new project${add ? `, or something to add to ${esc(here)}` : ''}?<small>New: they build all of it, part by part, and a bar shows how much is done.${add ? ' Add: they work on what is there, and you can undo it.' : ''} To only have it read, write a message.</small>${at.bare || !add ? all + add : add + all}`); talk.scrollTop = talk.scrollHeight;
+  $('[data-new]', r).onclick = async () => { if (S.later.unsaved()) { toast('There is a project here you have not saved. Save it or discard it first.', 6000); return; } const ok = await later.open(files.map((x) => x.id)); if (ok) { empty(); drop(); askBox.focus({ preventScroll: true }); } };
+  const b = $('[data-add]', r); if (b) b.onclick = () => tell(ADD, files, { lead: S.lead || 'claude', shows: `Add this to ${here}` });
+}
+// The folder has nothing but its CLAUDE.md: they can start with that one
+async function ready() {
+  $('.ln.begin', talk)?.remove(); const q = S.q; if (!q || q.plan || !q.own?.length || S.fresh || !$('.hi', talk)) return; const at = await api.qWhere([]).catch(() => null); if (!at?.bare || S.q !== q || !$('.hi', talk) || $('.ln.begin', talk)) return;
+  const r = line('hi begin', `This folder has a plan and nothing built yet.<br>${q.own.map((f) => `<button class="key">Build ${esc(f.split('/').pop())}</button>`).join(' ')}`); $$('button', r).forEach((b, i) => { b.onclick = async () => { if (await later.open(q.own[i])) r.remove(); }; });
+}
 api.onDuo((e) => {
   if (e.type === 'plan') { working(null); plan1(e); } else if (e.type === 'task') task1(e); else if (e.type === 'finish') { /* what it did comes in its own message */ }
   else if (e.type === 'begin') working(e.agent, { decides: 'Deciding how to do it', checks: 'Checking the work', tests: 'Running your tests' }[e.verb] ?? 'Reading'); else if (e.type === 'agent') { fig.stir(0.12); if (e.kind === 'tool') working(e.agent, `${{ edit: 'Editing', run: 'Running', read: 'Reading', search: 'Searching' }[e.tool] ?? 'Using'} ${e.target}`); else if (e.kind === 'text') working(e.agent, e.text.replace(/\s+/g, ' ').slice(0, 140)); }
@@ -502,10 +521,10 @@ async function openTerm(kind, resume, extra = {}) {
 // The shared terminal can be put away, to use one of them alone. It comes back by itself only when there is something to settle in it
 S.apart = store.get('apart', '') === 'yes'; S.peek = false;
 function pairs() {
-  const need = S.peek || S.fresh || (!api.web && !S.project) || (S.agents && !api.web && !S.agents.claude.found); duoEl.hidden = !!S.apart && !need; $('#both').hidden = !duoEl.hidden;
+  const need = S.peek || S.fresh || S.later?.holds() || (!api.web && !S.project) || (S.agents && !api.web && !S.agents.claude.found); duoEl.hidden = !!S.apart && !need; $('#both').hidden = !duoEl.hidden;
 }
 const alone = () => { if (duoEl.hidden && !terms.size && S.view === 'terms' && !S.back) openTerm('claude'); };
-$('#apart').onclick = () => { if (S.duo.going || S.duo.linking) { toast('Wait until they finish.'); return; } S.peek = false; S.apart = true; store.set('apart', 'yes'); fx('click'); pairs(); alone(); tidy(); [...terms.values()].at(-1)?.t.focus(); };
+$('#apart').onclick = () => { if (S.duo.going || S.duo.linking) { toast('Wait until they finish.'); return; } if (S.later?.busy()) { toast('They are building a project here. Stop it first.'); return; } S.later?.hide(); S.peek = false; S.apart = true; store.set('apart', 'yes'); fx('click'); pairs(); alone(); tidy(); [...terms.values()].at(-1)?.t.focus(); };
 $('#both').onclick = () => { S.apart = false; store.set('apart', ''); fx('click'); pairs(); replay(duoEl, 'in-up'); hello(); tidy(); askBox.focus({ preventScroll: true }); };
 addEventListener('focus', () => { if (S.view === 'terms') strays(); });
 // A conversation that Claude Code took to the background is outside this app: one button brings it back
@@ -632,15 +651,15 @@ function go(id) {
   $$('.view').forEach((v) => { v.hidden = v !== next; }); document.body.classList.add('hop'); clearTimeout(S.hop); S.hop = setTimeout(() => document.body.classList.remove('hop'), 420);
   if (id === 'rack') { busy(); ropes.size(); ropes.settle(); ropes.follow(700); }
   if (id === 'terms') { band(); S.peek = false; hello(); tidy(); alone(); strays(); if (duoEl.hidden) { [...terms.values()].at(-1)?.t.focus(); } else askBox.focus({ preventScroll: true }); terms.forEach((t) => t.fit.fit()); }
-  if (id === 'mix') openMix(); if (id === 'dash') showDash(); if (id === 'sec') showSec(); if (id === 'queue') { later.draw(); later.show(); } if (id === 'usage') showUsage(); glass(next); rehang(); blobs();
+  if (id === 'mix') openMix(); if (id === 'dash') showDash(); if (id === 'sec') showSec(); if (id === 'usage') showUsage(); glass(next); rehang(); blobs();
 }
 $$('[data-view]').forEach((b) => { b.onclick = () => { fx('click'); open1(b.dataset.view); }; });
-addEventListener('keydown', (e) => { if (S.view && (e.metaKey || e.ctrlKey) && e.key >= '1' && e.key <= '6') { e.preventDefault(); open1(['terms', 'rack', 'queue', 'dash', 'sec', 'usage'][e.key - 1]); } if (e.key === 'Escape') shut(); });
+addEventListener('keydown', (e) => { if (S.view && (e.metaKey || e.ctrlKey) && e.key >= '1' && e.key <= '5') { e.preventDefault(); open1(['terms', 'rack', 'dash', 'sec', 'usage'][e.key - 1]); } if (e.key === 'Escape') shut(); });
 stage.addEventListener('click', (e) => { const j = e.target.closest('.jack'); if (j?.dataset.dir === 'in' && ropes.armed) ropes.tap(j); });
 
-function setProject(p) { const moved = S.project?.root !== p.root; S.project = p; if (moved) { cmd.value = tests.value = store.get(`cmd:${p.root}`, null) ?? p.test ?? ''; talk.innerHTML = ''; S.duo.links = []; chips(); $('.branch').textContent = ''; $('#merge').hidden = $('#undo').hidden = true; hello(); again().then(alone); } $('#pick').textContent = nameOf(p.root); $('#pick').title = `${p.root}, on ${p.branch}`; refresh(); if (S.view === 'dash') speak(title(), false, dashSay); if (S.view === 'queue') later.show(); }
+function setProject(p) { const moved = S.project?.root !== p.root; S.project = p; if (moved) { cmd.value = tests.value = store.get(`cmd:${p.root}`, null) ?? p.test ?? ''; talk.innerHTML = ''; S.duo.links = []; chips(); $('.branch').textContent = ''; $('#merge').hidden = $('#undo').hidden = true; hello(); again().then(alone); } $('#pick').textContent = nameOf(p.root); $('#pick').title = `${p.root}, on ${p.branch}`; refresh(); if (S.view === 'dash') speak(title(), false, dashSay); later.show(); }
 // The app follows them: another project, or a folder that is not there any more
-function leave() { S.project = null; talk.innerHTML = ''; S.duo.links = []; chips(); $('.branch').textContent = ''; $('#merge').hidden = $('#undo').hidden = true; $('#pick').textContent = 'Open a folder'; $('#pick').title = ''; reset(); hello(); if (S.view === 'terms') tidy(); if (S.view === 'dash') speak(title(), false, dashSay); if (S.view === 'queue') later.show(); }
+function leave() { S.project = null; talk.innerHTML = ''; S.duo.links = []; chips(); $('.branch').textContent = ''; $('#merge').hidden = $('#undo').hidden = true; $('#pick').textContent = 'Open a folder'; $('#pick').title = ''; reset(); hello(); if (S.view === 'terms') tidy(); if (S.view === 'dash') speak(title(), false, dashSay); later.show(); }
 api.onProject((e) => {
   if (e.gone) { leave(); toast(`${esc(e.gone)} is not on this computer any more. Choose another folder.`, 7000); return; }
   const key = `links:${e.project.root}`; let l = []; try { l = JSON.parse(store.get(key, '[]')); } catch { /* none */ } store.set(key, JSON.stringify([...new Set([...l, ...e.links])])); // what was linked comes along
@@ -665,15 +684,18 @@ api.onShell((e) => {
 api.onWhere((e) => { const T = terms.get(e.id); if (T) { const s = $('.at', T.el); if (s) s.textContent = e.name ? `in ${e.name}` : ''; } });
 $('#pick').onclick = async () => { if (S.run) return; if (S.lanes && !demo()) { toast('Keep or discard the result first.'); look(); return; } try { const p = await api.pickProject(); if (p?.fresh) { S.fresh = p.fresh; go('terms'); hello(); } else if (p) { S.fresh = null; reset(); setProject(p); move(); } } catch (e) { toast(esc(clean(e))); } };
 
-const later = queueView({ api, $, $$, esc, clean, toast, speak, fx, getCmd: () => cmd.value, getLead: () => S.lead, read, calm, fresh: (n) => { S.fresh = n; go('terms'); hello(); }, saved: () => fig.burst() });
+const later = queueView({ api, $, $$, esc, clean, toast, fx, getCmd: () => cmd.value, getLead: () => S.lead || 'claude', calm, fresh: (n) => { S.fresh = n; go('terms'); hello(); }, saved: () => fig.burst(), changed });
+// A project being built shows in the shared terminal, even if it was put away
+function changed(q) { const was = S.q; S.q = q; S.later = later; if (S.view === 'terms' && duoEl.hidden && later.holds()) { pairs(); tidy(); } if (!!was?.plan !== !!q.plan || was?.own?.join() !== q.own?.join()) ready(); }
+later.show();
 api.onRun(onRun); reset(); showTest(S.cables.some((x) => x.includes('test'))); ropes.set(S.cables); refresh();
 function enter() { if (S.view) return; $('#intro').classList.add('bye'); setTimeout(() => $('#intro').remove(), 700); fx('plug'); go('terms'); glass(); }
 // The first time something is drawn the graphics card has to get ready for it, and that is felt as a jolt. It is done here,
 // behind the first screen, one view at a time and too faint to be seen. Whoever comes in sooner stops it.
 async function warm() {
   const rest = (ms = 40) => new Promise((r) => { setTimeout(() => requestAnimationFrame(() => r()), ms); }); await document.fonts.ready; await rest(700); if (S.view) return; try { sound(); } catch { /* no audio device */ }
-  for (const id of ['terms', 'rack', 'queue', 'dash', 'usage']) {
-    await rest(); if (S.view) return; const v = $(`#v-${id}`); v.classList.add('warm'); v.hidden = false; if (id === 'rack') { nerves.show(true); ropes.size(); } if (id === 'queue') later.warm(); glass(v); await rest(80); if (id === 'rack' && S.view !== 'rack') nerves.show(false); v.classList.remove('warm'); if (S.view !== id) v.hidden = true;
+  for (const id of ['terms', 'rack', 'dash', 'usage']) {
+    await rest(); if (S.view) return; const v = $(`#v-${id}`); v.classList.add('warm'); v.hidden = false; if (id === 'rack') { nerves.show(true); ropes.size(); } if (id === 'terms') later.warm(); glass(v); await rest(80); if (id === 'rack' && S.view !== 'rack') nerves.show(false); v.classList.remove('warm'); if (S.view !== id) v.hidden = true;
   }
 }
 stand('intro', true); warm(); document.body.dataset.view = 'intro'; document.body.style.setProperty('--cam', 'scale(1.5) translate(0,-7%)'); $('#enter').onclick = enter; $('#intro').onclick = enter; addEventListener('keydown', (e) => { if (!S.view && !e.metaKey && !e.ctrlKey && !e.altKey && e.key !== 'Tab') { e.preventDefault(); enter(); } });

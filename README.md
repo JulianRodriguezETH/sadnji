@@ -28,7 +28,7 @@ Drop or paste a picture or a file and you see it right there; click to see it bi
 - **Undo** takes back everything the last message did, and never what you changed after it.
 - Secrets such as `.env` and key files are left out of every commit, unless they were already in the project's history.
 - **Any account.** Click **Claude** or **Codex** to choose which login it uses. The app finds the ones on this computer (`~/.claude`, `~/.claude-work`, `~/.codex-b`…), and you can add another and sign in. It reads the account name, never the keys.
-- **Any model.** The same menu chooses the model: Fable, Opus, Sonnet or Haiku for Claude, always the newest of each, and for Codex the list it gives for your account. You can also write another name. The choice is used in the terminal, the mixer and the queue, and is remembered.
+- **Any model.** The same menu chooses the model: Fable, Opus, Sonnet or Haiku for Claude, always the newest of each, and for Codex the list it gives for your account. You can also write another name. The choice is used in the terminal, the mixer and whole projects, and is remembered.
 - **Nothing is sent twice.** Each one gets only what it has not seen yet. A message to both costs tokens on both accounts.
 
 ## The mixer
@@ -56,11 +56,11 @@ Sometimes no blend can pass, because one agent tests that `$15` is a valid price
 
 This takes two short calls, plus one for each fix, and only when no blend passes.
 
-## The queue
+## A whole project
 
-Leave them a whole project. Drop its `CLAUDE.md` and a bar of lava shows how much of it is done, up to 100%.
+Leave them a whole project. Drop its `CLAUDE.md` or `AGENTS.md` in the shared terminal and it asks one thing: is it a **new project**, or something to **add** to the one that is open? Added, it is one more message: they work on what is there and you can undo it. New, a bar of lava shows how much of it is done, up to 100%.
 
-![The bar of lava at 67%, with six of the parts of a project](docs/queue.jpg)
+![The bar of lava at 62% in the shared terminal, with the parts of a project](docs/queue.jpg)
 
 1. **They read the file.** If it says too little to build something well structured, nothing is built yet: it tells you what is missing and asks, with suggested answers. What you answer goes along with the file.
 2. **It becomes parts,** in order and with their size. What your project already has counts as done, so the bar starts where the project is.
@@ -128,7 +128,7 @@ Drag the cables to change who does what. The sentence at the top always says wha
 
 ## Your files stay yours
 
-- In the shared terminal they work in your folder. In the mixer and the queue every agent works in its own git worktree, and your folder is not touched.
+- In the shared terminal they work in your folder. In the mixer, and while they build a whole project, every agent works in its own git worktree, and your folder is not touched.
 - The app never deletes a project. It only deletes the copies it made, and it checks which is which before it does.
 - Reviewers get read access only. The app never turns off either CLI's own permissions or sandbox.
 - A folder without git works too: one press gives it a first commit, and nothing but `.git` is added to it. Secrets such as `.env` and files over 50 MB are left out.

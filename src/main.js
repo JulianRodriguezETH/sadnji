@@ -172,12 +172,18 @@ queue.on('end', ({ plan, stopped }) => {
 const theRoot = () => { if (!project) throw new Error('Open a folder first.'); return project.root; };
 const build = (o) => { queue.start(theRoot(), { cmd: str(o?.cmd ?? '', 2000), lead: o?.lead === 'codex' ? 'codex' : 'claude' }); awake ??= powerSaveBlocker.start('prevent-app-suspension'); return line(); };
 handle('q:list', line);
+// Where a dropped file would be built, and whether there is anything there yet: only papers and settings is nothing.
+const PAPER = /(^|\/)(\.[^/]*|LICENSE|LICENCE|[^/]*\.(md|markdown|mdx|txt))$/i; const bareAt = async (root) => { const l = (await git(root, 'ls-files', '-co', '--exclude-standard', '-z')).split('\0'); return !l.some((f) => f && !PAPER.test(f)); };
+const home1 = async (f) => { const dir = f?.original && path.dirname(f.original); return dir && dir !== drops ? { dir, i: await inspect(dir) } : null; };
+handle('q:where', async (ids) => {
+  if (!Array.isArray(ids) || ids.length > 3) throw new Error('Bad input'); const h = await home1(ids.length ? held.get(ids[0]) : null); const root = h?.i.ok && idle() ? h.i.root : project?.root; if (root) return { name: path.basename(root), bare: await bareAt(root).catch(() => false) }; return h?.i.fresh ? { name: path.basename(h.dir), bare: true } : null;
+});
 // A file that was dropped, or the one the project already has. The project is the folder the file is in, when it has one.
 handle('q:open', async (n, o) => {
   if (queue.going) throw new Error('It is already building. Stop it first.'); let list;
   if (typeof n === 'string') { if (!own().includes(n)) throw new Error(`This project has no ${path.basename(str(n, 100))}.`); list = [{ name: path.basename(n), file: path.join(theRoot(), n), dir: path.dirname(path.join(theRoot(), n)) }]; } else {
     if (!Array.isArray(n) || !n.length || n.length > 3) throw new Error('Drop your CLAUDE.md, your AGENTS.md or both.'); const all = n.map((id) => { const f = held.get(id); if (!f) throw new Error('That file is gone. Drop it again.'); if (!/\.(md|markdown|mdx|txt)$/i.test(f.name)) throw new Error('Drop a text file, such as CLAUDE.md or AGENTS.md.'); return f; }); const f = all[0]; list = all.map((x) => ({ name: x.name, file: x.path, dir: x.original && path.dirname(x.original) }));
-    const dir = f.original && path.dirname(f.original); const i = dir && dir !== drops ? await inspect(dir) : null;
+    const h = await home1(f); const dir = h?.dir; const i = h?.i;
     if (i?.ok && i.root !== project?.root && idle()) { for (const p of places.values()) p.skip = p.root; send('project', { project: await openProject(i.root), own: true, links: [] }); } else if (!project && i?.fresh) { bare = dir; return { fresh: path.basename(dir) }; }
   }
   await queue.open(theRoot(), await describe(list)); return build(o);

@@ -28,7 +28,7 @@ Arrastra o pega una imagen o un archivo y lo ves ahí mismo, en miniatura; haz c
 - **Undo** deshace todo lo que hizo el último mensaje, y nunca lo que tú cambiaste después.
 - Los secretos como `.env` y los archivos de claves quedan fuera de todos los commits, salvo que ya estuvieran en el historial del proyecto.
 - **Cualquier cuenta.** Pulsa **Claude** o **Codex** para elegir con qué usuario trabaja. La app encuentra las de este equipo (`~/.claude`, `~/.claude-trabajo`, `~/.codex-b`…), y puedes añadir otra e iniciar sesión. Lee el nombre de la cuenta, nunca las claves.
-- **Cualquier modelo.** El mismo menú elige el modelo: Fable, Opus, Sonnet o Haiku para Claude, siempre el más nuevo de cada uno, y para Codex la lista que él da para tu cuenta. También puedes escribir otro nombre. Vale para la terminal, la mezcladora y la cola, y la app lo recuerda.
+- **Cualquier modelo.** El mismo menú elige el modelo: Fable, Opus, Sonnet o Haiku para Claude, siempre el más nuevo de cada uno, y para Codex la lista que él da para tu cuenta. También puedes escribir otro nombre. Vale para la terminal, la mezcladora y los proyectos enteros, y la app lo recuerda.
 - **Nada se envía dos veces.** Cada uno recibe solo lo que no ha visto. Un mensaje a los dos gasta tokens en las dos cuentas.
 
 ## La mezcladora
@@ -56,11 +56,11 @@ A veces ninguna mezcla puede pasar, porque uno prueba que `$15` es un precio vá
 
 Gasta dos llamadas cortas, más una por cada arreglo, y solo cuando ninguna mezcla pasa.
 
-## La cola
+## Un proyecto entero
 
-Déjales un proyecto entero. Arrastra su `CLAUDE.md` y una barra de lava muestra cuánto va hecho, hasta llegar a 100%.
+Déjales un proyecto entero. Arrastra su `CLAUDE.md` o `AGENTS.md` a la terminal compartida y pregunta una sola cosa: ¿es un **proyecto nuevo** o algo para **añadir** al que está abierto? Si es para añadir, es un mensaje más: trabajan sobre lo que hay y lo puedes deshacer. Si es nuevo, una barra de lava muestra cuánto va hecho, hasta llegar a 100%.
 
-![La barra de lava en 67%, con las partes de un proyecto](docs/queue.jpg)
+![La barra de lava en 62% en la terminal compartida, con las partes de un proyecto](docs/queue.jpg)
 
 1. **Leen el archivo.** Si dice muy poco para construir algo bien estructurado, no se construye nada todavía: te dice qué falta y te pregunta, con respuestas sugeridas. Lo que respondas va junto con el archivo.
 2. **Se divide en partes,** en orden y con su tamaño. Lo que tu proyecto ya tiene cuenta como hecho, así que la barra empieza donde va el proyecto.
@@ -110,7 +110,7 @@ La vista Security corre escáneres de código abierto que ya tengas instalados (
 | **Fuse** | Los dos construyen aparte. Uno de ellos une las dos versiones. |
 | **Handoff** | Uno empieza y el otro termina sobre los mismos archivos. |
 
-- **Cada modo en su sitio.** En la terminal compartida trabajan en tu carpeta. En la mezcladora y la cola, cada agente tiene su propio worktree de git y tu carpeta no se toca. La app nunca borra un proyecto: solo las copias que hizo, y lo comprueba antes.
+- **Cada modo en su sitio.** En la terminal compartida trabajan en tu carpeta. En la mezcladora, y mientras construyen un proyecto entero, cada agente tiene su propio worktree de git y tu carpeta no se toca. La app nunca borra un proyecto: solo las copias que hizo, y lo comprueba antes.
 - **Gasta menos tokens.** El revisor solo ve lo que cambió desde la ronda anterior, los lockfiles y binarios no se envían y los registros de pruebas se recortan a los errores. Relay y Handoff son los más baratos; Mix y Fuse construyen todo dos veces, pero Mix une las versiones sin llamar a un modelo, salvo que sus pruebas se contradigan.
 - **Una carpeta sin git también sirve.** Con un botón se crea el primer commit y solo se añade `.git`. Los secretos como `.env` y los archivos de más de 50 MB quedan fuera.
 - **Nadie deja todo esperando.** Si un agente se queda pegado antes de empezar, se vuelve a lanzar una vez. Si se pega después, se detiene y la app te avisa.
