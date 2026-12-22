@@ -1,4 +1,4 @@
-import { app, BrowserWindow, dialog, ipcMain, nativeImage, Notification, powerSaveBlocker, session, shell } from 'electron';
+import { app, BrowserWindow, clipboard, dialog, ipcMain, MessageChannelMain, nativeImage, Notification, powerSaveBlocker, session, shell } from 'electron';
 import { execFile } from 'node:child_process';
 import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { cpSync, existsSync, realpathSync } from 'node:fs';
@@ -29,6 +29,7 @@ import { pdf } from './core/pdf.js';
 import { reference } from './core/prompts.js';
 import { install, present, AGENTS } from './core/install.js';
 import { addTree, removeTree } from './core/git.js';
+import { goodName, Machines } from './core/machines.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const page = path.join(here, '..', 'dist', 'index.html');
@@ -42,6 +43,7 @@ else { // the app was called sadnjiqnd before: bring the settings over once
 const trees = path.join(app.getPath('userData'), 'worktrees');
 const linked = new Linked(path.join(app.getPath('userData'), 'linked'));
 const drops = path.join(app.getPath('userData'), 'drops');
+const machines = new Machines({ dir: path.join(app.getPath('userData'), 'machines'), ...(testing && process.env.APP_UTM ? { utm: process.env.APP_UTM, ssh: process.env.APP_SSH, home: process.env.HOME } : {}) });
 const settings = path.join(app.getPath('userData'), 'settings.json');
 let w; let project = null; let run = null; let env = { ...process.env };
 const terms = new Map(); const brain = { claude: null, codex: null }; // the chosen model of each, or null for its own default
@@ -277,8 +279,24 @@ function end(id) {
   if (!win) setTimeout(() => { if (!alive.has(id)) return; try { process.kill(-t.pid, 'SIGKILL'); } catch { try { t.kill('SIGKILL'); } catch { /* gone */ } } }, 2000);
 }
 
-handle('term:open', async ({ kind, cols, rows, resume, target, mine: own, tool }) => {
-  if (!['claude', 'codex', 'shell', 'shannon', 'shannon-setup', 'tool'].includes(kind)) throw new Error('Bad input');
+// Machines: the Linux next to this Mac. Its desktop goes from ssh to the page through a port that only the two of them have.
+handle('mach:state', () => machines.state());
+handle('mach:use', async (id, user) => { await remember({ machine: await machines.use(id, user) }); });
+handle('mach:power', (up) => machines.power(up === true));
+handle('mach:check', (name) => { goodName(name); });
+handle('mach:make', ({ name, distro }) => machines.make({ name, distro }, (m) => send('making', m)));
+handle('mach:pod', (op, name) => machines.pod(op, name));
+handle('clip', async (text) => { if (text === undefined) return (await clipboard.readText()).slice(0, 200_000); if (str(text, 1_000_000)) await clipboard.writeText(text); return ''; });
+let screen = null; // one desktop at a time
+handle('mach:screen', async (scale) => {
+  screen?.kill(); const p = await machines.desktop(scale); screen = p; const { port1, port2 } = new MessageChannelMain(); let err = ''; const bye = () => { if (screen === p) screen = null; p.kill(); };
+  p.stderr.on('data', (d) => { err = (err + d).slice(-2000); }); p.stdout.on('data', (d) => port1.postMessage({ bytes: new Uint8Array(d) })); p.stdin.on('error', () => {}); p.on('error', bye);
+  port1.on('message', ({ data }) => { if (data?.close) bye(); else if (data?.bytes instanceof Uint8Array) p.stdin.write(data.bytes); }); port1.on('close', bye);
+  p.on('close', (code) => { if (screen === p) screen = null; port1.postMessage({ end: true, why: code === 3 ? err.trim().split('\n').at(-1) : '' }); }); port1.start(); port1.postMessage({ open: true }); w.webContents.postMessage('screen', null, [port2]);
+});
+handle('term:open', async ({ kind, cols, rows, resume, target, mine: own, tool, pod }) => {
+  if (!['claude', 'codex', 'shell', 'shannon', 'shannon-setup', 'tool', 'pod', 'unlock'].includes(kind)) throw new Error('Bad input');
+  const inside = kind === 'pod' ? await machines.terminal(pod) : kind === 'unlock' ? await machines.unlock() : null;
   let cwd = project?.root; let its = mineEnv();
   let line = kind === 'shell' ? '' : brain[kind] ? `${kind} --model '${named(brain[kind])}'` : kind;
   if (resume) { // the page only sends an id; where it lives comes from the CLI's own log
@@ -291,7 +309,7 @@ handle('term:open', async ({ kind, cols, rows, resume, target, mine: own, tool }
     cwd = s.cwd; line = kind === 'claude' ? `claude --resume ${s.id}` : `codex resume ${s.id}`;
   }
   const tell = project && cwd === project.root && !resume && !win && (kind === 'claude' || kind === 'codex') ? linked.note(cwd) : ''; // what is linked reaches this window too
-  const typed = kind === 'tool' ? commandFor(str(tool, 40)) : ''; if (typed) line = ''; if (typed || kind === 'claude' || kind === 'codex') cwd ??= os.homedir(); // signing in needs no project
+  const typed = kind === 'tool' ? commandFor(str(tool, 40)) : ''; if (typed || inside) line = ''; if (inside) cwd = os.homedir(); if (typed || kind === 'claude' || kind === 'codex') cwd ??= os.homedir(); // signing in needs no project
   if (!cwd) throw new Error('Open a folder first.');
   let extra = [];
   if (tell) { extra = ['sh', kind === 'claude' ? tell : `developer_instructions=${JSON.stringify(tell)}`, linked.allow(cwd)]; line += kind === 'claude' ? ' --append-system-prompt "$1" --settings "$2"' : ' -c "$1"'; }
@@ -300,8 +318,8 @@ handle('term:open', async ({ kind, cols, rows, resume, target, mine: own, tool }
     if (own !== true) throw new Error('Confirm that the app is yours first.'); const url = ownTarget(str(target, 300));
     const q = (x) => `'${x.replace(/'/g, "''")}'`; if (win) line = `npx --yes '@keygraph/shannon@latest' start -u ${q(url)} -r ${q(cwd)}`; else { line = 'npx --yes @keygraph/shannon@latest start -u "$1" -r "$2"'; extra = ['sh', url, cwd]; }
   }
-  const bin = win ? 'powershell.exe' : env.SHELL || '/bin/sh';
-  const args = win ? ['-NoLogo', ...(line ? ['-Command', line] : [])] : line ? ['-c', line, ...extra] : ['-l'];
+  const bin = inside ? inside[0] : win ? 'powershell.exe' : env.SHELL || '/bin/sh';
+  const args = inside ? inside[1] : win ? ['-NoLogo', ...(line ? ['-Command', line] : [])] : line ? ['-c', line, ...extra] : ['-l'];
   let place1 = null; if ((kind === 'claude' || kind === 'codex') && !win) { // a name for its log, to know later where it works
     let id = resume ?? null; if (kind === 'claude' && !resume) { id = randomUUID(); line += ` --session-id ${id}`; args[1] = line; } place1 = new Where({ agent: kind, cwd: cwd && existsSync(cwd) ? realpathSync(cwd) : cwd, config: its[KEY[kind]] || path.join(os.homedir(), `.${kind}`), id }); place1.start = cwd; place1.root = projectOf(cwd); place1.others = (n) => [...places.values()].some((p) => p !== place1 && p.id && n.includes(p.id));
   }
@@ -345,7 +363,7 @@ else {
     await rm(drops, { recursive: true, force: true }).catch(() => {}); await findPath();
     const saved = await readFile(settings, 'utf8').then(JSON.parse).catch(() => null);
     for (const a of Object.keys(KEY)) { const id = saved?.accounts?.[a]?.id; const x = id && (await accounts(a, env)).find((y) => y.id === id); if (x) pick[a] = { id: x.id, dir: x.dir }; }
-    if (saved?.workIn === 'copy') place = 'copy'; // only by hand, in settings.json
+    if (saved?.machine) machines.chosen = { id: String(saved.machine.id ?? ''), user: saved.machine.user }; if (saved?.workIn === 'copy') place = 'copy'; // only by hand, in settings.json
     for (const a of Object.keys(brain)) try { brain[a] = named(saved?.models?.[a]); } catch { /* its own default */ }
     if (saved?.project) {
       const r = await inspect(saved.project).catch(() => null);
@@ -357,6 +375,7 @@ else {
   app.on('window-all-closed', () => { if (process.platform !== 'darwin') app.quit(); });
   let clean = false; let leaving = false;
   app.on('before-quit', (e) => {
+    screen?.kill();
     if (clean || !(run || duo || queue.going || alive.size)) return; e.preventDefault(); if (leaving) return; leaving = true; for (const id of alive.keys()) end(id);
     const over = async () => { for (let i = 0; i < 60 && alive.size; i++) await new Promise((r) => { setTimeout(r, 50); }); };
     Promise.allSettled([drop(), duo?.close(), queue.stop(), over()]).finally(() => { clean = true; app.quit(); });

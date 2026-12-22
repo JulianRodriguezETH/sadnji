@@ -17,6 +17,7 @@ document.body.insertAdjacentHTML('beforeend', GLASS);
 const icon = (k) => `<svg class="rg" viewBox="0 0 24 24" aria-hidden="true"><path class="body" fill-rule="evenodd" d="${ICON[k]}"/><path filter="url(#gr)" fill-rule="evenodd" d="${ICON[k]}"/></svg>`;
 import { playDemo, webApi } from './demo.js';
 import { queueHtml, queueView } from './queue.js';
+import { machinesHtml, machinesView } from './machines.js';
 import { sign } from './sign.js';
 
 const NAME = 'sadnji';
@@ -48,7 +49,7 @@ $('#app').innerHTML = `
 <div class="bg"></div><div id="nerves" aria-hidden="true"></div><div id="scene" hidden><div class="plane"><div></div><div class="low"><p>Use Claude Code or Codex<br>in any folder and it will<br>show up here.</p></div></div></div><canvas id="fig" aria-hidden="true"></canvas>
 <div id="intro"><h1 aria-label="${NAME}">${NAME}</h1><button id="enter" aria-label="Enter"><span class="halo"><canvas></canvas><b>E</b></span><b>nter</b></button></div>
 <div id="grab"></div><div class="top"><div class="brand">${NAME}</div>
-  <nav class="seg px"><i class="blob"></i>${[['terms', 'Terminal'], ['rack', 'Mixer'], ['dash', 'Dashboard'], ['sec', 'Security'], ['usage', 'Usage']].map(([id, n]) => `<button data-view="${id}">${n}</button>`).join('')}</nav>
+  <nav class="seg px"><i class="blob"></i>${[['terms', 'Terminal'], ['machines', 'Machine'], ['rack', 'Mixer'], ['dash', 'Dashboard'], ['sec', 'Security'], ['usage', 'Usage']].map(([id, n]) => `<button data-view="${id}">${n}</button>`).join('')}</nav>
   <div class="right"><button id="pick" class="key soft">Open a folder</button><div class="sound px"><button id="mute" aria-label="Sound"></button><input id="vol" type="range" min="0" max="1" step="0.01" aria-label="Volume"></div></div></div>
 <main>
   <div class="view" id="v-dash" hidden><form class="lead" id="seek"><p class="say"></p><p class="key1" id="when"></p><input type="search" id="find" aria-label="Search GitHub" placeholder="Search GitHub" spellcheck="false"></form>
@@ -64,6 +65,7 @@ $('#app').innerHTML = `
     <div class="dock"><div class="arr in-up" hidden></div><div><label class="tests"><span>How do you run your tests?</span><input type="text" id="tests" placeholder="npm test" title="The command that runs your tests. With it, the best mix is found for you." spellcheck="false"></label><div class="seg px" id="ways" role="group" aria-label="Ways to work together" hidden><i class="blob"></i>${PATCHES.map((p) => `<button data-patch="${p.id}" title="${p.hint}">${p.name}</button>`).join('')}</div><button id="more" class="key soft">Other ways</button><button id="addtest" class="key soft">Add test</button></div></div>
   </div>
   <div class="view" id="v-terms" hidden><p class="band"><span></span><span></span></p><div class="field"><section class="term pair glass in-up"><header><button class="who1 claude" data-acc="claude" aria-haspopup="true" title="Change the Claude account"><b>Claude</b><small></small></button><button class="who1 codex" data-acc="codex" aria-haspopup="true" title="Change the Codex account"><b>Codex</b><small></small></button><span class="links"></span><em class="branch"></em><button class="key soft" id="undo" hidden>Undo</button><button class="key" id="merge" hidden>Save to my folder</button><button class="x" id="apart" aria-label="Close the shared terminal" title="Close it and use one alone">×</button></header>${queueHtml}<div class="talk" aria-live="polite" tabindex="0"></div><div class="tray" hidden></div><form id="ask"><i>&gt;</i><textarea rows="1" aria-label="Message for Claude and Codex" placeholder="Write to both" spellcheck="false"></textarea><button class="key soft" type="button" id="lead"></button><button class="key soft" id="go" hidden>Stop</button></form><i class="grip"></i></section></div><div class="dock"><div><button class="btn" id="fetch" hidden></button><div class="seg px"><button id="both" hidden>Both</button><button data-term="claude">Claude alone</button><button data-term="codex">Codex alone</button><button data-term="shell">Shell</button></div><button class="key soft" id="tidy" hidden>Tidy</button></div></div></div>
+  ${machinesHtml}
   <div class="view" id="v-sec" hidden><p class="say" aria-live="polite"></p><div class="secs"><section class="glass finds in-up"><ul></ul></section></div><div class="dock"><form class="px pent in-up" hidden><b>Shannon</b><span>It attacks your running app for real. A full run takes over an hour and spends API credit.</span><input type="text" id="target" aria-label="Address of your app" placeholder="http://localhost:3000" spellcheck="false"><label><input type="checkbox" id="own"> This app is mine, and it is not production.</label><div><button class="key" id="attack">Start</button><button class="key soft" type="button" id="pentset">Set up</button><button class="key soft" type="button" id="pentx">Close</button></div></form><div class="row"><button class="key" id="scan">Scan the project</button><button class="key soft" id="pent">Pentest my app</button></div></div></div>
   <div class="view" id="v-usage" hidden></div>
   <div class="view" id="v-mix" hidden><p class="say"></p><div class="deck"><div class="stems px in-up"></div><div class="code glass in-up"><pre tabindex="0"></pre><div class="pairs" hidden></div><label class="cmdline"><i>Tested with</i><input type="text" id="mixcmd" aria-label="Test command" placeholder="the command that runs your tests" spellcheck="false"></label></div></div>
@@ -82,7 +84,7 @@ function blobs() { // the light that slides under the chosen item
 }
 addEventListener('resize', () => { blobs(); if (S.view === 'terms') tidy(); });
 const bg = $('.bg');
-const CAM = { dash: 'scale(1.16) translate(0,4%)', mix: 'scale(1.3) translate(8%,-1%)', sec: 'scale(1.55) translate(0,-9%)', rack: 'scale(1.02)', terms: 'scale(1.5) translate(-13%,7%)', map: 'scale(1.3) translate(0,-5%)', usage: 'scale(1.42) translate(9%,-11%)' }; // where the camera goes for each view
+const CAM = { machines: 'scale(1.42) translate(-9%,-6%)', dash: 'scale(1.16) translate(0,4%)', mix: 'scale(1.3) translate(8%,-1%)', sec: 'scale(1.55) translate(0,-9%)', rack: 'scale(1.02)', terms: 'scale(1.5) translate(-13%,7%)', map: 'scale(1.3) translate(0,-5%)', usage: 'scale(1.42) translate(9%,-11%)' }; // where the camera goes for each view
 let drift = 0; addEventListener('pointermove', (e) => { // only on the first screen: elsewhere the picture stays still and the glass is free
   if (S.view || drift || calm.matches || e.pointerType === 'touch') return;
   drift = requestAnimationFrame(() => { drift = 0; bg.style.setProperty('--px', `${(0.5 - e.clientX / innerWidth) * 22}px`); bg.style.setProperty('--py', `${(0.5 - e.clientY / innerHeight) * 14}px`); });
@@ -504,10 +506,10 @@ function movable(el, t) {
 // The window says which account it is: claude, claude-b, codex-work. A conversation that came back keeps its title next to it
 function named(T, name, title) { T.name = name; const s = $('header > span', T.el); s.textContent = name || T.title; if (name && title) { const m = document.createElement('small'); m.textContent = title; s.append(m); } }
 async function openTerm(kind, resume, extra = {}) {
-  if (!api.web && !S.project && !resume && !['tool', 'claude', 'codex'].includes(kind)) { toast('Open a folder first.'); return; }
+  if (!api.web && !S.project && !resume && !['tool', 'claude', 'codex', 'pod', 'unlock'].includes(kind)) { toast('Open a folder first.'); return; }
   const t = new Terminal({ fontFamily: 'JBMono, Menlo, monospace', fontSize: 13, fontWeight: 400, lineHeight: 1.25, allowTransparency: true, cursorBlink: true, theme: { ...INK[kind === 'codex' ? 'codex' : 'claude'], background: '#00000000', cyan: '#5ec8ff', blue: '#7aa2ff', red: '#ff5a4d', cursorAccent: '#000000' } });
   const fit = new FitAddon(); t.loadAddon(fit); const el = document.createElement('section'); el.className = `term glass in-up${kind === 'codex' ? ' by-codex' : ''}`;
-  el.innerHTML = `<header><span>${esc(resume?.title || (NAMES[kind] ?? (kind === 'shell' ? 'Shell' : kind === 'tool' ? SHELF.find((t) => t.id === extra.tool).name : 'Shannon')))}</span>${['claude', 'codex'].includes(kind) ? `<button class="at" title="Bring it to the folder on screen"></button>${resume ? '' : '<span class="links"></span>'}` : ''}<button class="x" aria-label="Close terminal">×</button></header><div class="screen"></div><div class="tray" hidden></div><i class="grip"></i>`; field.append(el);
+  el.innerHTML = `<header><span>${esc(resume?.title || (NAMES[kind] ?? (kind === 'pod' ? extra.pod : kind === 'unlock' ? 'Key for your machine' : kind === 'shell' ? 'Shell' : kind === 'tool' ? SHELF.find((t) => t.id === extra.tool).name : 'Shannon')))}</span>${['claude', 'codex'].includes(kind) ? `<button class="at" title="Bring it to the folder on screen"></button>${resume ? '' : '<span class="links"></span>'}` : ''}<button class="x" aria-label="Close terminal">×</button></header><div class="screen"></div><div class="tray" hidden></div><i class="grip"></i>`; field.append(el);
   const k = terms.size; const W = Math.min(640, field.clientWidth - 24); Object.assign(el.style, { left: `${Math.max(12, Math.min(30 + k * 54, field.clientWidth - W - 12))}px`, top: `${8 + k * 46}px`, width: `${W}px`, height: `${Math.max(200, Math.min(410, field.clientHeight - 130 - k * 20))}px`, zIndex: ++z });
   glass(el); t.open($('.screen', el)); fit.fit(); let id;
   let who = ''; try { const o = await api.termOpen({ kind, cols: t.cols, rows: t.rows, resume: resume?.id, ...extra }); id = o?.id ?? o; who = o?.name ?? ''; } catch (e) { el.remove(); toast(esc(clean(e))); return; }
@@ -645,16 +647,16 @@ function open1(id) {
   if (id === 'dash' && S.only) { S.only = false; if (S.view === 'dash') showDash(); } go(id === 'rack' && S.stems && !S.run ? 'mix' : id); // a mix that is waiting for you comes first
 }
 function go(id) {
-  if (S.view === id) return; $('.toast')?.remove(); const next = $(`#v-${id}`); if (S.view === 'mix') closeMix(); S.view = id; document.body.dataset.view = id; stand(id); nerves.show(id === 'rack'); shut(); document.body.style.setProperty('--cam', CAM[id]); bg.style.setProperty('--px', '0px'); bg.style.setProperty('--py', '0px');
+  if (S.view === id) return; $('.toast')?.remove(); const next = $(`#v-${id}`); if (S.view === 'mix') closeMix(); if (S.view === 'machines') mach.hide(); S.view = id; document.body.dataset.view = id; stand(id); nerves.show(id === 'rack'); shut(); document.body.style.setProperty('--cam', CAM[id]); bg.style.setProperty('--px', '0px'); bg.style.setProperty('--py', '0px');
   $$('[data-view]').forEach((b) => (b.dataset.view === (id === 'mix' ? 'rack' : id) ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'))); blobs();
   // It changes in the same frame as the click. Coming out of hidden is what starts each piece's entrance, so nothing has to be measured.
   $$('.view').forEach((v) => { v.hidden = v !== next; }); document.body.classList.add('hop'); clearTimeout(S.hop); S.hop = setTimeout(() => document.body.classList.remove('hop'), 420);
   if (id === 'rack') { busy(); ropes.size(); ropes.settle(); ropes.follow(700); }
   if (id === 'terms') { band(); S.peek = false; hello(); tidy(); alone(); strays(); if (duoEl.hidden) { [...terms.values()].at(-1)?.t.focus(); } else askBox.focus({ preventScroll: true }); terms.forEach((t) => t.fit.fit()); }
-  if (id === 'mix') openMix(); if (id === 'dash') showDash(); if (id === 'sec') showSec(); if (id === 'usage') showUsage(); glass(next); rehang(); blobs();
+  if (id === 'machines') mach.show(); if (id === 'mix') openMix(); if (id === 'dash') showDash(); if (id === 'sec') showSec(); if (id === 'usage') showUsage(); glass(next); rehang(); blobs();
 }
 $$('[data-view]').forEach((b) => { b.onclick = () => { fx('click'); open1(b.dataset.view); }; });
-addEventListener('keydown', (e) => { if (S.view && (e.metaKey || e.ctrlKey) && e.key >= '1' && e.key <= '5') { e.preventDefault(); open1(['terms', 'rack', 'dash', 'sec', 'usage'][e.key - 1]); } if (e.key === 'Escape') shut(); });
+addEventListener('keydown', (e) => { if (S.view && (e.metaKey || e.ctrlKey) && e.key >= '1' && e.key <= '6') { e.preventDefault(); open1(['terms', 'machines', 'rack', 'dash', 'sec', 'usage'][e.key - 1]); } if (e.key === 'Escape') shut(); });
 stage.addEventListener('click', (e) => { const j = e.target.closest('.jack'); if (j?.dataset.dir === 'in' && ropes.armed) ropes.tap(j); });
 
 function setProject(p) { const moved = S.project?.root !== p.root; S.project = p; if (moved) { cmd.value = tests.value = store.get(`cmd:${p.root}`, null) ?? p.test ?? ''; talk.innerHTML = ''; S.duo.links = []; chips(); $('.branch').textContent = ''; $('#merge').hidden = $('#undo').hidden = true; hello(); again().then(alone); } $('#pick').textContent = nameOf(p.root); $('#pick').title = `${p.root}, on ${p.branch}`; refresh(); if (S.view === 'dash') speak(title(), false, dashSay); later.show(); }
@@ -684,6 +686,7 @@ api.onShell((e) => {
 api.onWhere((e) => { const T = terms.get(e.id); if (T) { const s = $('.at', T.el); if (s) s.textContent = e.name ? `in ${e.name}` : ''; } });
 $('#pick').onclick = async () => { if (S.run) return; if (S.lanes && !demo()) { toast('Keep or discard the result first.'); look(); return; } try { const p = await api.pickProject(); if (p?.fresh) { S.fresh = p.fresh; go('terms'); hello(); } else if (p) { S.fresh = null; reset(); setProject(p); move(); } } catch (e) { toast(esc(clean(e))); } };
 
+const mach = machinesView({ api, $, $$, esc, clean, toast, fx, term: (kind, pod) => { go('terms'); setTimeout(() => openTerm(kind, null, pod ? { pod } : {}), 260); } });
 const later = queueView({ api, $, $$, esc, clean, toast, fx, getCmd: () => cmd.value, getLead: () => S.lead || 'claude', calm, fresh: (n) => { S.fresh = n; go('terms'); hello(); }, saved: () => fig.burst(), changed });
 // A project being built shows in the shared terminal, even if it was put away
 function changed(q) { const was = S.q; S.q = q; S.later = later; if (S.view === 'terms' && duoEl.hidden && later.holds()) { pairs(); tidy(); } if (!!was?.plan !== !!q.plan || was?.own?.join() !== q.own?.join()) ready(); }
@@ -694,7 +697,7 @@ function enter() { if (S.view) return; $('#intro').classList.add('bye'); setTime
 // behind the first screen, one view at a time and too faint to be seen. Whoever comes in sooner stops it.
 async function warm() {
   const rest = (ms = 40) => new Promise((r) => { setTimeout(() => requestAnimationFrame(() => r()), ms); }); await document.fonts.ready; await rest(700); if (S.view) return; try { sound(); } catch { /* no audio device */ }
-  for (const id of ['terms', 'rack', 'dash', 'usage']) {
+  for (const id of ['terms', 'machines', 'rack', 'dash', 'usage']) {
     await rest(); if (S.view) return; const v = $(`#v-${id}`); v.classList.add('warm'); v.hidden = false; if (id === 'rack') { nerves.show(true); ropes.size(); } if (id === 'terms') later.warm(); glass(v); await rest(80); if (id === 'rack' && S.view !== 'rack') nerves.show(false); v.classList.remove('warm'); if (S.view !== id) v.hidden = true;
   }
 }

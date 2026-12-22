@@ -1,0 +1,15 @@
+#!/usr/bin/env node
+// Enough of Podman for the scripts of machine.sh.js: pods are kept in a file.
+import { spawn } from 'node:child_process'; import fs from 'node:fs'; const f = `${process.env.HOME}/pods.json`; const a = process.argv.slice(2); let all = []; try { all = JSON.parse(fs.readFileSync(f)); } catch { /* none yet */ }
+fs.appendFileSync(`${process.env.FAKE_VM}/log`, `podman ${a.join(' ')}\n`); const save = () => fs.writeFileSync(f, JSON.stringify(all)); const get = (n) => all.find((p) => p.Name === n); const last = a.at(-1); const opt = (n) => a.flatMap((x, i) => (x === n ? [a[i + 1]] : []));
+const [x, y] = a; if (x === 'run' || (x === 'pod' && (y === 'create' || y === 'start'))) spawn('sleep', ['25'], { detached: true, stdio: ['ignore', 'inherit', 'inherit'] }).unref(); // Podman leaves someone running with its pipes
+if (x === 'pod' && y === 'ps') console.log(JSON.stringify(all, null, 2));
+else if (x === 'ps') all.filter((p) => p.Status === 'Running').forEach(() => console.log('id'));
+else if (x === 'stats') console.log(JSON.stringify(all.filter((p) => p.Status === 'Running').map((p) => ({ name: `${p.Name}-dev`, mem_usage: '11.4MB / 8.3GB' })), null, 1));
+else if (x === 'pod' && y === 'exists') process.exit(get(last) ? 0 : 1);
+else if (x === 'image') process.exit(1); else if (x === 'pull') process.exit(/broken/.test(last) ? 1 : 0);
+else if (x === 'pod' && y === 'create') { all.push({ Name: opt('--name')[0], Status: 'Running', Labels: Object.fromEntries(opt('--label').map((l) => l.split('='))) }); save(); }
+else if (x === 'pod' && (y === 'start' || y === 'stop')) { const p = get(last); if (!p) process.exit(1); p.Status = y === 'start' ? 'Running' : 'Exited'; save(); }
+else if (x === 'pod' && y === 'inspect') console.log(get(last)?.Status);
+else if (x === 'pod' && y === 'rm') { all = all.filter((p) => p.Name !== last); save(); }
+else if (x === 'exec') { console.log(`inside ${a.find((t) => t.endsWith('-dev'))}`); setTimeout(() => {}, 60_000); }

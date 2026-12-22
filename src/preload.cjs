@@ -1,4 +1,5 @@
 const { contextBridge, ipcRenderer: ipc, webUtils } = require('electron');
+ipc.on('screen', (e) => window.postMessage('sadnji:screen', '*', e.ports)); // a port cannot cross the bridge, so the page gets it as a message from itself
 const call = (n) => (...a) => ipc.invoke(n, ...a);
 contextBridge.exposeInMainWorld('bridge', {
   info: call('info'), pickProject: call('pick'), beginProject: call('pick:begin'), run: call('run'), stop: call('stop'), keep: call('keep'), discard: call('discard'),
@@ -8,6 +9,8 @@ contextBridge.exposeInMainWorld('bridge', {
   fileTake: (file, bytes, look) => { const p = webUtils.getPathForFile(file); return ipc.invoke('file:take', p, p ? null : bytes, file.name, look); },
   usage: call('usage'), termOpen: call('term:open'), termAway: call('term:away'), termOutside: call('term:outside'),
   termWrite: (id, d) => ipc.send('term:write', id, d), termResize: (id, c, r) => ipc.send('term:resize', id, c, r), termClose: (id) => ipc.send('term:close', id),
+  machState: call('mach:state'), machUse: call('mach:use'), machPower: call('mach:power'), machCheck: call('mach:check'), machMake: call('mach:make'), machPod: call('mach:pod'), clip: call('clip'), onMaking: (f) => ipc.on('making', (_, e) => f(e)),
+  machScreen: call('mach:screen'),
   onProject: (f) => ipc.on('project', (_, e) => f(e)), onWhere: (f) => ipc.on('where', (_, e) => f(e)), onShell: (f) => ipc.on('shell', (_, e) => f(e)),
   onRun: (f) => ipc.on('run', (_, e) => f(e)), onTerm: (f) => ipc.on('term', (_, e) => f(e)), onInstall: (f) => ipc.on('install', (_, e) => f(e)),
   test: process.argv.includes('--sadnji-test'),

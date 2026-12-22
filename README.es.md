@@ -76,6 +76,19 @@ En tu carpeta no se mueve nada. Todo crece en una rama hasta que pulsas **Save t
 - **Gasta lo menos posible.** El que manda solo planea y lee, y las partes pequeñas quedan en manos de sus pruebas. Las partes pequeñas y medianas usan menos razonamiento en Codex, y Sonnet cuando Claude trabaja en ellas, salvo que hayas elegido un modelo. Tus conectores no se cargan. Aun así, un proyecto entero puede usar buena parte de tu plan.
 - El equipo no se duerme mientras construye, pero si cierras la tapa de un portátil sí.
 
+## La máquina
+
+Un Linux entero, con su escritorio, dentro de la app. **Machine** encuentra la máquina virtual que tienes en [UTM](https://mac.getutm.app), la enciende y muestra su pantalla en vivo, igual de nítida que el resto y del tamaño de su espacio. Funcionan el ratón, el teclado, y copiar y pegar con tu Mac. Se hizo para Warlock, una distribución de seguridad basada en Fedora, y funciona con ella.
+
+Junto al escritorio están sus **pods**: Linux pequeños, uno por proyecto, para que lo que se rompa en uno se quede ahí. Le pones nombre, eliges Warlock, Fedora, Red Hat, Ubuntu, Debian o AlmaLinux, y Ansible lo prepara. **Open** te da una terminal dentro, al lado de Claude y Codex, y lo que corre ahí sigue cuando cierras la ventana. Un pod quieto ocupa unos 20 MB de memoria.
+
+- **Gratis, y tuyo.** Usa UTM, Podman y Ansible en tu propio computador. No hay cuentas y nada sale de ahí.
+- **Sin puertas abiertas.** La app entra con una llave hecha solo para esto. Escribes la contraseña de esa máquina una vez, en una terminal, y la app nunca la ve. El escritorio viaja por esa misma conexión, así que no se abre ningún puerto.
+- El escritorio se apaga solo diez minutos después de salir de la pestaña y devuelve su memoria. Los pods siguen trabajando.
+- Borrar un pod, o apagar la máquina, siempre pregunta antes.
+
+La máquina necesita unos paquetes. En Fedora: `sudo dnf install tigervnc-server podman ansible-core ansible-collection-containers-podman`.
+
 ## El tablero
 
 ![La lista con un proyecto abierto al lado](docs/dashboard.jpg)

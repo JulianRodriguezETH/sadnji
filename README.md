@@ -76,6 +76,19 @@ Nothing in your folder moves. It all grows on one branch until you press **Save 
 - **It spends as little as it can.** The one in charge only plans and reads, and small parts are left to their tests. Small and medium parts use less reasoning in Codex, and Sonnet when Claude works on them, unless you chose a model. Your connectors are not loaded. A whole project can still use a good part of your plan.
 - Your computer stays awake while it builds, but closing the lid of a laptop still puts it to sleep.
 
+## The machine
+
+A whole Linux, with its desktop, inside the app. **Machine** finds the virtual machine you have in [UTM](https://mac.getutm.app), turns it on and shows its screen live, as sharp as the rest and as big as its place. The mouse, the keyboard, and copy and paste with your Mac all work. It was made for Warlock, a security distribution based on Fedora, and works with it.
+
+Next to the desktop are its **pods**: small Linux systems, one per project, so what breaks in one stays in it. Give it a name, choose Warlock, Fedora, Red Hat, Ubuntu, Debian or AlmaLinux, and Ansible prepares it. **Open** gives you a terminal in it, next to Claude and Codex, and what runs there keeps running when you close the window. An idle pod takes about 20 MB of memory.
+
+- **Free, and yours.** It uses UTM, Podman and Ansible on your own computer. There is no account and nothing leaves it.
+- **No open doors.** The app comes in with a key made only for this. You type the password of that machine once, in a terminal, and the app never sees it. The desktop travels through that same connection, so no port is opened.
+- The desktop turns itself off ten minutes after you leave the tab, and gives back its memory. Pods keep working.
+- Removing a pod, or turning the machine off, always asks first.
+
+The machine needs a few packages. On Fedora: `sudo dnf install tigervnc-server podman ansible-core ansible-collection-containers-podman`.
+
 ## The dashboard
 
 ![The ranking with one project open beside it](docs/dashboard.jpg)
@@ -199,4 +212,4 @@ npm run test:packaged -- <program>   # opens a packaged app and checks it
 
 ## License
 
-MIT. An independent project, not affiliated with Anthropic or OpenAI. Fonts: Turret Road, Tomorrow, Michroma, VT323 and JetBrains Mono, under the SIL Open Font License.
+MIT. An independent project, not affiliated with Anthropic or OpenAI. Fonts: Turret Road, Tomorrow, Michroma, VT323 and JetBrains Mono, under the SIL Open Font License. The desktop in **Machine** is drawn by [noVNC](https://github.com/novnc/noVNC), under the MPL 2.0.

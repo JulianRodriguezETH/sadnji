@@ -1,0 +1,3 @@
+#!/bin/sh
+echo "session scale $(cat "$XDG_CONFIG_HOME/scale")" >> "$FAKE_VM/log"
+if [ -n "$FAKE_DESKTOP" ]; then exec sh "$FAKE_DESKTOP"; fi; exec xev -geometry 600x400+20+20 >> "$FAKE_VM/xev"

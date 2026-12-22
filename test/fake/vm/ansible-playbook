@@ -1,0 +1,3 @@
+#!/bin/sh
+echo "ansible-playbook $*" >> "$FAKE_VM/log"; for f; do :; done; cp "$f" "$FAKE_VM/prepare.yml"; sleep "${FAKE_SLOW:-1}"
+case "$*" in *angry-dev*) echo '    "msg": "No package matches tmux"'; exit 2 ;; esac

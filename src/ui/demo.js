@@ -166,6 +166,7 @@ export function webApi() {
       } if (off()) return; p.state = 'done'; dark = false; tell();
     })(); return night();
   };
+  let baking = null; const pods = [{ name: 'bank-api', distro: 'warlock', on: true, mem: 214_000_000 }, { name: 'lab', distro: 'redhat', on: false, mem: null }, { name: 'shop', distro: 'ubuntu', on: true, mem: 96_000_000 }];
   return {
     web: true, ...demoMix((e) => on.run(e)), info: async () => ({ platform: 'web', agents: { claude: { found: true }, codex: { found: true } } }),
     onRun: (f) => { on.run = f; }, onTerm: (f) => { on.term = f; }, usage: async () => demoUsage(),
@@ -189,6 +190,9 @@ export function webApi() {
     },
     hubList: async () => ({ at: null, info: {}, rising: [] }), hubSearch: async (q) => { const w = q.toLowerCase().split(/\s+/); return SHELF.filter((t) => w.some((x) => `${t.name} ${t.does} ${t.in} ${t.repo}`.toLowerCase().includes(x))).sort((a, b) => b.stars - a.stars); },
     termOpen: async ({ kind, tool }) => { const id = `t${++n}`; setTimeout(() => on.term({ id, data: `\x1b[1m${tool ?? kind}\x1b[0m\r\n\x1b[90mThis is the web preview. In the app, a real terminal opens here.\x1b[0m\r\n\r\n$ ${kind === 'tool' ? commandFor(tool) : ''}` }), 60); return id; },
+    machState: async () => ({ stage: 'ready', on: { id: 'x', name: 'warlock', status: 'started' }, list: [{ id: 'x', name: 'warlock' }], user: 'you', making: baking, mem: { used: 1843, all: 7941 }, pods: [...pods] }), machUse: async () => {}, machPower: async () => { throw new Error('This is the web preview, so there is no machine behind it.'); }, machCheck: async (n) => { if (!/^[a-z][a-z0-9-]*$/.test(n)) throw new Error('Use lowercase letters, numbers and dashes, starting with a letter.'); if (pods.some((p) => p.name === n)) throw new Error(`There is already a pod called ${n}.`); },
+    machMake: async ({ name, distro }) => { for (const step of ['Making the pod', 'Preparing it with Ansible']) { baking = { name, distro, step }; on.making?.(baking); await wait(1600); } baking = null; pods.push({ name, distro, on: true, mem: 11_000_000 }); pods.sort((a, b) => a.name.localeCompare(b.name)); }, machPod: async (op, name) => { await wait(500); const i = pods.findIndex((p) => p.name === name); if (op === 'remove') pods.splice(i, 1); else pods[i] = { ...pods[i], on: op === 'start', mem: op === 'start' ? 11_000_000 : null }; },
+    machScreen: async () => ({ demo: '<p class="nodesk">In the app, the desktop of your Linux is here, live.</p>' }), onMaking: (f) => { on.making = f; }, clip: async () => '',
     onQueue: (f) => { on.queue = f; }, qList: async () => night(), qWhere: async () => ({ name: 'this project', bare: true }), qOpen: async (f) => { lot = lay(typeof f === 'string' ? f : f.map((x) => held.get(x)).join(' and ')); return go(); }, qStart: async () => go(), qStop: async () => { dark = false; lot.state = 'waiting'; for (const x of lot.parts) if (x.state === 'going') Object.assign(x, { state: 'waiting', step: null, team: null }); return night(); },
     qAnswer: async () => { lot.ask = null; lot.told = true; return go(); }, qClear: async () => { lot = null; return night(); }, qAccept: async () => night(), qDiff: async () => DIFF.claude, qSave: async () => { throw new Error('This is the web preview. In the app, it would be in your folder now.'); },
     termWrite: (id, d) => on.term({ id, data: d === '\r' ? '\r\n$ ' : d === '\x7f' ? '\b \b' : d }), termResize() {}, termClose() {},

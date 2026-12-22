@@ -1,6 +1,6 @@
 {
   "name": "sadnji",
-  "version": "0.26.0",
+  "version": "0.27.0",
   "description": "A mixing desk for Claude Code and Codex. Blend both versions of a change with a crossfader, each one tested against the other's tests.",
   "main": "src/main.js",
   "scripts": {
@@ -8,7 +8,7 @@
     "build": "node scripts/build.js",
     "start": "npm run build && electron .",
     "test": "node --test test/*.test.js",
-    "test:app": "npm run build && node test/app.e2e.js && node test/follow.e2e.js && node test/shell.e2e.js && node test/whole.e2e.js",
+    "test:app": "npm run build && node test/app.e2e.js && node test/follow.e2e.js && node test/shell.e2e.js && node test/whole.e2e.js && node test/machines.e2e.js",
     "measure": "MEASURE=1 npm run build && electron .",
     "web": "node scripts/build.js --web",
     "dist": "npm run build && electron-builder --publish never",
@@ -30,6 +30,7 @@
     "@fontsource/tomorrow": "^5.3.1",
     "@fontsource/turret-road": "^5.3.1",
     "@fontsource/vt323": "^5.3.1",
+    "@novnc/novnc": "1.7.0",
     "@xterm/addon-fit": "^0.11.0",
     "@xterm/xterm": "^6.0.0",
     "electron": "^45.8.2",

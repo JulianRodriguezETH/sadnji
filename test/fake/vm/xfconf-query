@@ -1,0 +1,2 @@
+#!/bin/sh
+case "$*" in *WindowScalingFactor*) for v; do :; done; echo "$v" > "$XDG_CONFIG_HOME/scale" ;; esac

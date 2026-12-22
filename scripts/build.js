@@ -4,7 +4,9 @@ import { build } from 'esbuild';
 import { cp, mkdir, readFile, writeFile, rm } from 'node:fs/promises';
 const web = process.argv.includes('--web'); const out = web ? 'web' : 'dist';
 await rm(out, { recursive: true, force: true }); await mkdir(out, { recursive: true });
-const r = await build({ entryPoints: { app: 'src/ui/app.js' }, bundle: true, define: { MEASURE: String(!!process.env.MEASURE) }, outdir: out, format: 'iife', target: 'chrome130', minify: web, write: !web, loader: { '.png': 'dataurl', '.woff2': 'dataurl', '.jpg': web ? 'dataurl' : 'file' }, external: web ? [] : ['./wall.jpg'], logLevel: 'warning' });
+// noVNC waits for one check before it loads, which a classic script cannot do: the check runs, and nobody waits for it
+const vnc = { name: 'vnc', setup: (b) => b.onLoad({ filter: /novnc[\\/]core[\\/]util[\\/]browser\.js$/ }, async (f) => { const t = await readFile(f.path, 'utf8'); const now = t.replace(/^supportsWebCodecsH264Decode = await (\w+)\(\);/m, '$1().then((x) => { supportsWebCodecsH264Decode = x; });'); if (now === t) throw new Error('noVNC changed: look at browser.js again'); return { contents: now, loader: 'js' }; }) };
+const r = await build({ plugins: [vnc], entryPoints: { app: 'src/ui/app.js' }, bundle: true, define: { MEASURE: String(!!process.env.MEASURE) }, outdir: out, format: 'iife', target: 'chrome130', minify: web, write: !web, loader: { '.png': 'dataurl', '.woff2': 'dataurl', '.jpg': web ? 'dataurl' : 'file' }, external: web ? [] : ['./wall.jpg'], logLevel: 'warning' });
 if (!web) { await cp('src/ui/index.html', 'dist/index.html'); await cp('src/ui/wall.jpg', 'dist/wall.jpg'); } else {
   const file = (e) => r.outputFiles.find((f) => f.path.endsWith(e)).text; const wall = process.env.WALL ?? 'src/ui/wall.jpg';
   const css = file('.css').replace(/url\("?data:image\/jpeg[^)]*\)/, `url(data:image/jpeg;base64,${(await readFile(wall)).toString('base64')})`);

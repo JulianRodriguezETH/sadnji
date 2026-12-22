@@ -1,0 +1,8 @@
+#!/bin/bash
+# Runs here what would run in the machine. Without the key it refuses, unless a person is there to type the password.
+echo "ssh $*" | head -c 400 | tr '\n' ' ' >> "$FAKE_VM/log"; echo >> "$FAKE_VM/log"; ask=no
+while [ $# -gt 0 ]; do case $1 in -T|-t|-tt) shift ;; -i|-o) [ "$2" = BatchMode=no ] && ask=yes; [ "$2" = ControlMaster=auto ] && share=yes; shift 2 ;; *) break ;; esac; done; shift
+if ! grep -q sadnji "$FAKE_VM/home/.ssh/authorized_keys" 2>/dev/null; then [ $ask = yes ] || { echo "Permission denied (publickey)." >&2; exit 255; }; printf 'password: '; read -r pw; [ "$pw" = letmein ] || exit 255; fi
+case $share in yes) sleep 25 </dev/null >/dev/null & esac # the shared connection stays, with the error pipe open
+export HOME=$FAKE_VM/home PATH=$(dirname "$0")/vm:$PATH XDG_RUNTIME_DIR=$FAKE_VM/run; mkdir -p "$HOME" "$XDG_RUNTIME_DIR"; cd "$HOME"; case $* in "bash -s"*) { bash -c "$*" 2>&1 >&3 3>&- | cat >&2; exit ${PIPESTATUS[0]}; } 3>&1 ;; esac # like the real one, it ends when nobody holds its pipes
+exec bash -c "$*"
