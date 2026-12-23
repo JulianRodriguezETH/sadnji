@@ -4,7 +4,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import os from 'node:os';
 import path from 'node:path';
 import { after, before, test } from 'node:test';
-import { DISTROS, goodName, guess, Machines, readIp, readList, readPods } from '../src/core/machines.js';
+import { DISTROS, goodName, guess, isWarlock, Machines, readIp, readList, readPods } from '../src/core/machines.js';
 import { DESKTOP, PODS } from '../src/core/machine.sh.js';
 
 const fake = new URL('./fake/', import.meta.url).pathname; const skip = process.platform === 'win32'; const dir = mkdtempSync(path.join(os.tmpdir(), 'mach-')); const vm = path.join(dir, 'vm'); let m;
@@ -13,7 +13,7 @@ after(() => rmSync(dir, { recursive: true, force: true })); const log = () => re
 
 test('reads what UTM says', () => {
   const l = readList('UUID                                 Status   Name\n6D6ABA3D-C928-4D61-99AA-0CEDACA5FC4F started  warlock-fedora\nAAAAAAAA-1111-2222-3333-444444444444 stopped  My Windows 11\n'); assert.deepEqual(l.map((x) => [x.name, x.status]), [['warlock-fedora', 'started'], ['My Windows 11', 'stopped']]);
-  assert.equal(guess(l), l[0].id); assert.equal(guess([...l, { id: 'x', name: 'warlock-fedora copia 22-dic' }]), l[0].id, 'a copy is not the one'); assert.equal(guess([...l, { id: 'x', name: 'Warlock 2' }]), null, 'with two, the person chooses');
+  assert.deepEqual([...l, { name: 'warlock-fedora copia 22-dic' }, { name: 'Warlock 2' }].filter(isWarlock).map((x) => x.name), ['warlock-fedora', 'Warlock 2'], 'only Warlock, and never a backup'); assert.equal(guess(l.slice(0, 1)), l[0].id); assert.equal(guess(l), null, 'with two, the person chooses');
   assert.equal(readIp('10.88.0.1\n127.0.0.1\nfe80::1\n192.168.64.5\n'), '192.168.64.5'); assert.equal(readIp(''), null);
 });
 test('names that could be read as something else are turned down', () => { for (const bad of ['', 'A', '-rf', 'a b', 'a;ls', 'a$(id)', '../x', 'a-', 'a\n', 'x'.repeat(31), null, ['a']]) assert.throws(() => goodName(bad), undefined, String(bad)); assert.equal(goodName('bank-api'), 'bank-api'); });
@@ -34,4 +34,4 @@ test('a pod is made, stopped, started and removed', { skip }, async () => {
   await assert.rejects(m.make({ name: 'bank-api', distro: 'fedora' }), /already a pod/); await assert.rejects(m.make({ name: 'ok', distro: 'windows' }), /Bad input/); await assert.rejects(m.pod('rm -rf', 'bank-api'), /Bad input/); assert.equal((await m.state()).pods.length, 1);
   await assert.rejects(m.make({ name: 'angry', distro: 'fedora' }), /Ansible could not prepare it\. No package matches tmux/); assert.equal((await m.state()).pods.length, 1, 'what could not be made leaves nothing behind'); await m.pod('remove', 'bank-api'); assert.deepEqual((await m.state()).pods, []); assert.match(log(), /volume rm bank-api-work/);
 });
-test('only machines that exist, and real user names', { skip }, async () => { await assert.rejects(m.use('CCCCCCCC-1111-2222-3333-444444444444'), /gone/); await assert.rejects(m.use('6D6ABA3D-C928-4D61-99AA-0CEDACA5FC4F', '-oProxyCommand=x'), /user name/); await assert.rejects(m.terminal('a;id')); const [, a] = await m.terminal('bank-api'); assert.match(a.at(-1), /exec podman exec -it .* bank-api-dev /); });
+test('only machines that exist, and real user names', { skip }, async () => { assert.deepEqual((await m.list()).map((x) => x.name), ['warlock-fedora']); await assert.rejects(m.use('AAAAAAAA-1111-2222-3333-444444444444'), /gone/, 'another system is not for Machine'); await assert.rejects(m.use('CCCCCCCC-1111-2222-3333-444444444444'), /gone/); await assert.rejects(m.use('6D6ABA3D-C928-4D61-99AA-0CEDACA5FC4F', '-oProxyCommand=x'), /user name/); await assert.rejects(m.terminal('a;id')); const [, a] = await m.terminal('bank-api'); assert.match(a.at(-1), /exec podman exec -it .* bank-api-dev /); });

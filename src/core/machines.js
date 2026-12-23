@@ -1,4 +1,4 @@
-// The Linux machine sadnji works with: a virtual machine in UTM. It is found, turned on, entered with a key of its own,
+// The Linux machine sadnji works with, which is always a Warlock: one made here, or one in UTM. It is found, turned on, entered with a key of its own,
 // and asked for its projects. Tools are always called with a list of arguments, never with a line of text.
 import { spawn } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
@@ -20,8 +20,10 @@ export const goodName = (s) => { if (typeof s !== 'string' || !NAME.test(s) || s
 export const readList = (out) => String(out).split('\n').map((l) => l.match(/^([0-9A-Fa-f-]{36})\s+(\S+)\s+(.+?)\s*$/)).filter(Boolean).map(([, id, status, name]) => ({ id, status, name }));
 /** The address to reach it, among the ones of its own containers. */
 export const readIp = (out) => String(out).split('\n').map((l) => l.trim()).find((l) => /^\d+\.\d+\.\d+\.\d+$/.test(l) && !/^(127|10\.8[89]|172\.17|169\.254)\./.test(l)) ?? null;
-/** The one to use without asking: the only Warlock, leaving copies aside. */
-export const guess = (list) => { const w = list.filter((m) => /warlock/i.test(m.name) && !/copia|copy|backup|clone/i.test(m.name)); return w.length === 1 ? w[0].id : null; };
+/** Machine is Warlock and nothing else: other machines in UTM are not shown, and backups of a Warlock are left alone. */
+export const isWarlock = (m) => /warlock/i.test(m.name) && !/copia|copy|backup|clone/i.test(m.name);
+/** The one to use without asking, when there is only one. */
+export const guess = (list) => (list.length === 1 ? list[0].id : null);
 
 const amount = (s) => { const m = String(s).match(/^([\d.]+)\s*([kKMG]?)i?B/); return m ? Math.round(m[1] * ({ '': 1, k: 1e3, K: 1e3, M: 1e6, G: 1e9 })[m[2]]) : null; };
 /** The projects, from what Podman says about pods and about what they use. */
@@ -45,7 +47,7 @@ export class Machines {
       Promise.all([new Promise((r) => { p.on('exit', r); }), new Promise((r) => { p.stdout.on('end', r); })]).then(async ([code]) => { await new Promise((r) => { setImmediate(r); }); clearTimeout(t); p.stderr.destroy(); if (code === 0) ok(out); else { const e = new Error(err.trim().split('\n').at(-1) || 'It did not work.'); e.code = code; e.all = err; no(e); } }); p.stdin.on('error', () => {}); p.stdin.end(input ?? '');
     });
   }
-  async list() { return [...this.own.list(), ...(this.utm ? readList(await this.exec(this.utm, ['list'])) : [])]; }
+  async list() { return [...this.own.list(), ...(this.utm ? readList(await this.exec(this.utm, ['list'])).filter(isWarlock) : [])]; }
   get user() { return this.chosen.user && USER.test(this.chosen.user) ? this.chosen.user : os.userInfo().username; }
   async current() { const mine = this.own.list(); const list = mine.some((m) => m.id === this.chosen.id) ? mine : await this.list(); // UTM is only asked when it is the one in use: asking opens it
     const id = list.some((m) => m.id === this.chosen.id) ? this.chosen.id : guess(list); return { list, on: list.find((m) => m.id === id) ?? null }; }
@@ -60,7 +62,7 @@ export class Machines {
   async inside(script, args, opt) { const { on } = await this.current(); const ip = await this.place(on); if (!ip) throw new Error('The machine is off.'); return this.exec(this.ssh, ['-T', ...this.way(ip), 'bash', '-s', '--', ...args], { input: script, ...opt }); }
   /** Everything the page shows: whether there is a machine, whether it can be entered, and its projects. */
   async state() {
-    const { list, on } = await this.current(); const forging = this.own.busy; const base = { list, on, user: on?.user ?? this.user, making: this.making, can: this.own.can, me: suggest(os.userInfo().username), utm: !!this.utm }; if (forging) return { ...base, stage: 'forging', forging }; if (!on) return { ...base, stage: list.length ? 'choose' : 'none' }; if (on.own && !on.ready) return { ...base, stage: 'halfway', needs: this.own.read(on.name).step === 'disk' };
+    const { list, on } = await this.current(); const forging = this.own.busy; const base = { list, on, user: on?.user ?? this.user, making: this.making, can: this.own.can, me: suggest(os.userInfo().username), apple: process.arch === 'arm64' }; if (forging) return { ...base, stage: 'forging', forging }; if (!on) return { ...base, stage: list.length ? 'choose' : 'none' }; if (on.own && !on.ready) return { ...base, stage: 'halfway', needs: this.own.read(on.name).step === 'disk' };
     if (on.status !== 'started') return { ...base, stage: ['starting', 'resuming'].includes(on.status) ? 'starting' : 'off' }; const ip = await this.place(on); if (!ip) return { ...base, stage: 'starting' };
     if (!existsSync(this.key)) return { ...base, stage: 'locked' };
     try { return { ...base, stage: 'ready', ...readPods(await this.exec(this.ssh, ['-T', ...this.way(ip), 'bash', '-s', '--', 'list'], { input: PODS })) }; } catch (e) { if (/Permission denied/.test(e.all ?? e.message)) return { ...base, stage: 'locked' }; if (e.code === 255 || /too long|refused|timed out|No route/i.test(e.message)) return { ...base, stage: 'starting' }; return { ...base, stage: 'ready', mem: null, pods: [], why: e.message }; }
