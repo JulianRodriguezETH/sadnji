@@ -8,7 +8,7 @@
     "build": "node scripts/build.js",
     "start": "npm run build && electron .",
     "test": "node --test test/*.test.js",
-    "test:app": "npm run build && node test/app.e2e.js && node test/follow.e2e.js && node test/shell.e2e.js && node test/whole.e2e.js && node test/machines.e2e.js",
+    "test:app": "npm run build && node test/app.e2e.js && node test/follow.e2e.js && node test/shell.e2e.js && node test/whole.e2e.js && node test/machines.e2e.js && node test/own.e2e.js",
     "measure": "MEASURE=1 npm run build && electron .",
     "web": "node scripts/build.js --web",
     "dist": "npm run build && electron-builder --publish never",
@@ -86,6 +86,15 @@
     },
     "dmg": {
       "title": "sadnji"
-    }
+    },
+    "extraResources": [
+      {
+        "from": "build",
+        "to": ".",
+        "filter": [
+          "warlock.tgz"
+        ]
+      }
+    ]
   }
 }

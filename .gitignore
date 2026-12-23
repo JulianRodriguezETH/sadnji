@@ -6,3 +6,4 @@ release/
 *.log
 .env*
 start.log
+build/warlock.tgz

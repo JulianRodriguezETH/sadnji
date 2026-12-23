@@ -1,0 +1,2 @@
+#!/bin/bash
+[ "$1 $2" = "is-active -q" ] && exit 0; echo "systemctl $*" >> "$FAKE_VM/log"

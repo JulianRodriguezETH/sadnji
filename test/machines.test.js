@@ -23,7 +23,7 @@ test('reads the pods and what they use', () => {
 test('the scripts are valid, and nothing from outside is written into them', { skip }, () => { for (const s of [PODS, DESKTOP]) { execFileSync('bash', ['-n'], { input: s }); assert.doesNotMatch(s, /undefined|\[object|PLAYBOOK/); } });
 
 test('off, starting, locked and ready', { skip }, async () => {
-  assert.equal((await new Machines({ home: dir, dir, utm: null }).state()).stage, existsSync('/Applications/UTM.app') ? 'off' : 'none'); let s = await m.state(); assert.equal(s.stage, 'off'); assert.equal(s.on.name, 'warlock-fedora'); await assert.rejects(m.pod('stop', 'a'), /off/);
+  assert.equal((await new Machines({ home: dir, dir, utm: null }).state()).stage, 'none'); let s = await m.state(); assert.equal(s.stage, 'off'); assert.equal(s.on.name, 'warlock-fedora'); await assert.rejects(m.pod('stop', 'a'), /off/);
   await m.power(true); s = await m.state(); assert.equal(s.stage, 'locked', 'there is no key yet'); const [bin, args] = await m.unlock(); assert.ok(existsSync(m.key)); assert.ok(!args.includes('IdentitiesOnly=yes'), 'here the password is what counts'); assert.equal((await m.state()).stage, 'locked');
   execFileSync(bin, args, { input: 'letmein\n' }); execFileSync(bin, args, { input: 'letmein\n' }); assert.equal(readFileSync(path.join(vm, 'home/.ssh/authorized_keys'), 'utf8').trim().split('\n').length, 1, 'the key goes in once'); s = await m.state(); assert.equal(s.stage, 'ready'); assert.deepEqual(s.pods, []); assert.ok(s.mem.all > 0);
 });

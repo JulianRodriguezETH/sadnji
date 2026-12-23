@@ -43,7 +43,9 @@ else { // the app was called sadnjiqnd before: bring the settings over once
 const trees = path.join(app.getPath('userData'), 'worktrees');
 const linked = new Linked(path.join(app.getPath('userData'), 'linked'));
 const drops = path.join(app.getPath('userData'), 'drops');
-const machines = new Machines({ dir: path.join(app.getPath('userData'), 'machines'), ...(testing && process.env.APP_UTM ? { utm: process.env.APP_UTM, ssh: process.env.APP_SSH, home: process.env.HOME } : {}) });
+// The installer of Warlock, when this copy of the app brings it. Fedora's image is only for Macs with an Apple chip
+const warlock = testing && process.env.APP_WARLOCK ? process.env.APP_WARLOCK : process.platform === 'darwin' && process.arch === 'arm64' ? path.join(app.isPackaged ? process.resourcesPath : path.join(here, '../build'), 'warlock.tgz') : null;
+const machines = new Machines({ dir: path.join(app.getPath('userData'), 'machines'), own: { bundle: warlock, ...(testing && process.env.APP_PARTS ? { parts: JSON.parse(process.env.APP_PARTS), disk: 4 << 20, room: 1 } : {}) }, ...(testing && process.env.APP_UTM !== undefined ? { utm: process.env.APP_UTM || null, ssh: process.env.APP_SSH, home: process.env.HOME } : {}) });
 const settings = path.join(app.getPath('userData'), 'settings.json');
 let w; let project = null; let run = null; let env = { ...process.env };
 const terms = new Map(); const brain = { claude: null, codex: null }; // the chosen model of each, or null for its own default
@@ -281,8 +283,12 @@ function end(id) {
 
 // Machines: the Linux next to this Mac. Its desktop goes from ssh to the page through a port that only the two of them have.
 handle('mach:state', () => machines.state());
+handle('mach:list', () => machines.list());
 handle('mach:use', async (id, user) => { await remember({ machine: await machines.use(id, user) }); });
 handle('mach:power', (up) => machines.power(up === true));
+handle('mach:forge', async (what) => { const { name, user, password } = what ?? {}; const made = machines.forge({ name, user, password }, (m) => send('forging', m)); if (typeof name === 'string') await remember({ machine: { ...machines.chosen, id: `own:${name}` } }); await made; });
+handle('mach:forget', async (name) => { await machines.forget(name); await remember({ machine: machines.chosen }); });
+handle('mach:again', () => machines.again());
 handle('mach:check', (name) => { goodName(name); });
 handle('mach:make', ({ name, distro }) => machines.make({ name, distro }, (m) => send('making', m)));
 handle('mach:pod', (op, name) => machines.pod(op, name));

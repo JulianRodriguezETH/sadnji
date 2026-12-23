@@ -24,7 +24,7 @@ make)
   say "Preparing it with Ansible"; cat > "$home/prepare.yml" <<'PLAY'
 PLAYBOOK
 PLAY
-  ANSIBLE_NOCOLOR=1 ANSIBLE_RETRY_FILES_ENABLED=0 ansible-playbook -i "$name-dev," -c containers.podman.podman -e "distro=$distro" "$home/prepare.yml" > "$home/$name.log" 2>&1 || { why=$(grep -oE '"msg": "[^"]{1,200}' "$home/$name.log" | tail -1 | cut -c9-); undo; fail "Ansible could not prepare it. \${why:-Look at $home/$name.log}"; }
+  ANSIBLE_NOCOLOR=1 ANSIBLE_RETRY_FILES_ENABLED=0 ansible-playbook -i "$name-dev," -c containers.podman.podman -e "distro=$distro" -e "bin=$(dirname "$(command -v alcance || echo /usr/bin/alcance)")" "$home/prepare.yml" > "$home/$name.log" 2>&1 || { why=$(grep -oE '"msg": "[^"]{1,200}' "$home/$name.log" | tail -1 | cut -c9-); undo; fail "Ansible could not prepare it. \${why:-Look at $home/$name.log}"; }
   say "Ready" ;;
 start) podman pod start "$name" >/dev/null 2>&1 || fail "It could not start." ;;
 stop) podman pod stop -t 5 "$name" >/dev/null 2>&1; [ "$(podman pod inspect -f '{{.State}}' "$name" 2>/dev/null)" != Running ] || fail "It could not stop." ;;
@@ -56,7 +56,7 @@ main "$@" </dev/null
       block:
         - ansible.builtin.package: {name: [nmap, lynis], state: present}
         - ansible.builtin.file: {path: /usr/share/warlock, state: directory, mode: "0755"}
-        - ansible.builtin.copy: {src: "/usr/local/bin/{{ item }}", dest: "/usr/local/bin/{{ item }}", mode: "0755"}
+        - ansible.builtin.copy: {src: "{{ bin }}/{{ item }}", dest: "/usr/local/bin/{{ item }}", mode: "0755"}
           loop: [alcance, bitacora]
         - ansible.builtin.copy: {src: "/usr/share/warlock/{{ item }}", dest: /usr/share/warlock/, mode: preserve}
           loop: [lib, po]

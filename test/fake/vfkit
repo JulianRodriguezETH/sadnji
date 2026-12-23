@@ -1,0 +1,6 @@
+#!/usr/bin/env node
+// A runner without a machine behind: it answers like vfkit, and lets in the key that came for the first start.
+const fs = require('node:fs'); const http = require('node:http'); const a = process.argv.slice(2); const all = a.join(' '); const sock = all.match(/unix:\/\/(\S+\/vm\.sock)/)[1]; const vm = process.env.FAKE_VM; fs.appendFileSync(`${vm}/log`, `vfkit ${all}\n`);
+if (process.env.FAKE_BROKEN) { console.error('time="x" level=error msg="no virtualization here"'); process.exit(1); }
+const ud = fs.readFileSync(all.match(/--cloud-init (\S+?),/)[1], 'utf8'); const k = ud.match(/ssh_authorized_keys: \["(.+)"\]/); if (k) { fs.mkdirSync(`${vm}/home/.ssh`, { recursive: true }); fs.appendFileSync(`${vm}/home/.ssh/authorized_keys`, `${k[1]}\n`); fs.writeFileSync(`${vm}/user-data`, ud); }
+http.createServer((q, r) => { let t = ''; q.on('data', (d) => { t += d; }); q.on('end', () => { r.end('{"state":"VirtualMachineStateRunning"}'); if (q.method === 'POST') { fs.appendFileSync(`${vm}/log`, `state ${t}\n`); fs.rmSync(sock, { force: true }); setTimeout(() => process.exit(0), 50); } }); }).listen(sock);
