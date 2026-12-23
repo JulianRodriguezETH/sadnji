@@ -59,7 +59,9 @@ main "$@" </dev/null
         - ansible.builtin.copy: {src: "/usr/local/bin/{{ item }}", dest: "/usr/local/bin/{{ item }}", mode: "0755"}
           loop: [alcance, bitacora]
         - ansible.builtin.copy: {src: "/usr/share/warlock/{{ item }}", dest: /usr/share/warlock/, mode: preserve}
-          loop: [lib, po]`);
+          loop: [lib, po]
+        - ansible.builtin.file: {src: "{{ item.0 }}", dest: "/usr/local/bin/{{ item.1 }}", state: link}
+          loop: [[alcance, scope], [bitacora, logbook]]`);
 
 /** The desktop. It turns itself off ten minutes after nobody looks at it, so a window left open there is not lost at once. */
 export const DESKTOP = String.raw`
@@ -78,7 +80,8 @@ if ! alive || [ "$(cat "$D/scale" 2>/dev/null)" != "$scale" ]; then
     if [ ! -e "$P" ] || grep -q 'name="panel-2"' "$P"; then rm -f "$HOME/.config/warlock/barra-configurada"; fi; }
   setsid Xvnc :9 -rfbunixpath "$D/s" -rfbport -1 -SecurityTypes None -nolisten tcp -geometry 1280x740 -depth 24 -AcceptSetDesktopSize=1 -MaxDisconnectionTime=600 -desktop sadnji >"$D/x.log" 2>&1 </dev/null & echo $! > "$D/pid"
   for i in $(seq 80); do [ -S "$D/s" ] && break; sleep .1; done; [ -S "$D/s" ] || { tail -3 "$D/x.log" >&2; exit 3; }
-  export DISPLAY=:9 XDG_CONFIG_HOME=$C LANG=\${LANG:-es_CO.UTF-8}; unset WAYLAND_DISPLAY SESSION_MANAGER
+  [ -r /etc/locale.conf ] && . /etc/locale.conf # the language of the machine, not the one of whoever connects
+  export DISPLAY=:9 XDG_CONFIG_HOME=$C LANG=\${LANG:-en_US.UTF-8}; unset WAYLAND_DISPLAY SESSION_MANAGER LC_ALL LC_MESSAGES LANGUAGE
   setsid dbus-run-session -- bash -c "$DRESS" sadnji "$scale" >"$D/xfce.log" 2>&1 </dev/null &
 fi
 exec nc -U "$D/s"
