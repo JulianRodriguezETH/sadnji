@@ -53,7 +53,7 @@ end) # what sadnji needs, and the door used for the installation is closed: from
   sudo dnf -y -q --setopt=install_weak_deps=False install tigervnc-server ansible-core ansible-collection-containers-podman nmap-ncat >"$d/end.log" 2>&1 || { tail -2 "$d/end.log" >&2; exit 3; }
   sudo systemctl set-default multi-user.target >/dev/null 2>&1; [ "$(getenforce)" = Enforcing ] || { echo "SELinux is not enforcing." >&2; exit 3; }
   [ -z "$2" ] || sudo timedatectl set-timezone "$2" || true
-  # sadnji comes in through the channel of the machine, so nothing needs to listen on the network
+  # sadnji comes in through the channel of the machine, so SSH does not need to listen on the network
   if systemctl is-active -q sshd-vsock.socket; then sudo systemctl disable --now sshd.service >/dev/null 2>&1; sudo firewall-cmd -q --permanent --zone=warlock --remove-service=ssh; sudo firewall-cmd -q --reload; fi
   sudo touch /etc/cloud/cloud-init.disabled; rm -rf "$d/warlock"; sudo rm -f /etc/sudoers.d/90-cloud-init-users ;;
 esac

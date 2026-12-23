@@ -85,7 +85,7 @@ A whole Linux, with its desktop, inside the app. **Machine** makes a Warlock of 
 Next to the desktop are its **pods**: small Linux systems, one per project, so what breaks in one stays in it. Give it a name, choose Warlock, Fedora, Red Hat, Ubuntu, Debian or AlmaLinux, and Ansible prepares it. **Open** gives you a terminal in it, next to Claude and Codex, and what runs there keeps running when you close the window. An idle pod takes about 20 MB of memory.
 
 - **Free, and yours.** It uses vfkit or UTM, Podman and Ansible on your own computer. There is no account and nothing leaves it.
-- **No open doors.** The app comes in with a key made only for this. With a machine of your own it does not even use the network: there is a channel between the Mac and the machine, and nothing listens. Your password goes straight into the machine and is not kept. With one from UTM you type it once, in a terminal, and the app never sees it.
+- **No open doors.** The app comes in with a key made only for this. With a machine of your own it does not even use the network: there is a channel between the Mac and the machine, and its SSH port is closed. Your password goes straight into the machine and is not kept. With one from UTM you type it once, in a terminal, and the app never sees it.
 - The desktop turns itself off ten minutes after you leave the tab, and gives back its memory. Pods keep working.
 - Removing a pod, or turning the machine off, always asks first.
 

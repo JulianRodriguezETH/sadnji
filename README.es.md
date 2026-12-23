@@ -85,7 +85,7 @@ Un Linux entero, con su escritorio, dentro de la app. **Machine** crea desde cer
 Junto al escritorio están sus **pods**: Linux pequeños, uno por proyecto, para que lo que se rompa en uno se quede ahí. Le pones nombre, eliges Warlock, Fedora, Red Hat, Ubuntu, Debian o AlmaLinux, y Ansible lo prepara. **Open** te da una terminal dentro, al lado de Claude y Codex, y lo que corre ahí sigue cuando cierras la ventana. Un pod quieto ocupa unos 20 MB de memoria.
 
 - **Gratis, y tuyo.** Usa vfkit o UTM, Podman y Ansible en tu propio computador. No hay cuentas y nada sale de ahí.
-- **Sin puertas abiertas.** La app entra con una llave hecha solo para esto. Con una máquina tuya ni siquiera usa la red: hay un canal entre el Mac y la máquina, y nada escucha. Tu contraseña va directo a la máquina y no se guarda. Con una de UTM la escribes una vez, en una terminal, y la app nunca la ve.
+- **Sin puertas abiertas.** La app entra con una llave hecha solo para esto. Con una máquina tuya ni siquiera usa la red: hay un canal entre el Mac y la máquina, y su puerto SSH queda cerrado. Tu contraseña va directo a la máquina y no se guarda. Con una de UTM la escribes una vez, en una terminal, y la app nunca la ve.
 - El escritorio se apaga solo diez minutos después de salir de la pestaña y devuelve su memoria. Los pods siguen trabajando.
 - Borrar un pod, o apagar la máquina, siempre pregunta antes.
 
