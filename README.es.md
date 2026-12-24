@@ -80,13 +80,13 @@ En tu carpeta no se mueve nada. Todo crece en una rama hasta que pulsas **Save t
 
 Un Linux entero, con su escritorio, dentro de la app. **Machine** es Warlock, una distribución de seguridad basada en Fedora. Crea una tuya desde cero y muestra su pantalla en vivo, igual de nítida que el resto y del tamaño de su espacio. Funcionan el ratón, el teclado, y copiar y pegar con tu Mac.
 
-**Crear la tuya** pide un nombre, un usuario y una contraseña. sadnji baja la imagen oficial de Fedora y [vfkit](https://github.com/crc-org/vfkit), el programa pequeño que usan Podman y OpenShift Local, comprueba sus huellas, y corre adentro el instalador de Warlock. No hay que instalar nada más ni seguir pasos a mano: unos 12 minutos con buena conexión, y 5 GB de disco para empezar. Puedes seguir trabajando, y si cierras la app a la mitad, sigue donde iba. Necesita un Mac con chip de Apple.
+**Crear la tuya** pide un nombre, un usuario y una contraseña. sadnji baja la imagen oficial de Fedora y [vfkit](https://github.com/crc-org/vfkit), el programa pequeño que usan Podman y OpenShift Local, comprueba sus huellas, y corre adentro el instalador de Warlock. No hay que instalar nada más ni seguir pasos a mano: entre 8 y 15 minutos, según tu conexión, y 5 GB de disco para empezar. Puedes seguir trabajando, y si cierras la app a la mitad, sigue donde iba. Necesita un Mac con chip de Apple.
 
 Hay **una sola Warlock**, no una máquina por proyecto, así que la memoria se gasta una vez. Los proyectos son sus **pods**, junto al escritorio: Linux pequeños, uno por proyecto, para que lo que se rompa en uno se quede ahí. Le pones nombre, eliges Warlock, Fedora, Red Hat, Ubuntu, Debian o AlmaLinux, y Ansible lo prepara. **Open** te da una terminal dentro, al lado de Claude y Codex, y lo que corre ahí sigue cuando cierras la ventana. Un pod quieto ocupa unos 20 MB de memoria.
 
 - **Gratis, y tuyo.** Usa vfkit, Podman y Ansible en tu propio computador. No hay cuentas y nada sale de ahí.
 - **Sin puertas abiertas.** La app entra con una llave hecha solo para esto. Ni siquiera usa la red: hay un canal entre el Mac y la máquina, y su puerto SSH queda cerrado. Tu contraseña va directo a la máquina y no se guarda.
-- El escritorio se apaga solo diez minutos después de salir de la pestaña y devuelve su memoria. Los pods siguen trabajando.
+- El escritorio se apaga solo diez minutos después de salir de la pestaña y devuelve su memoria. Los pods siguen trabajando. No tiene sonido.
 - Borrar un pod, o apagar la máquina, siempre pregunta antes.
 
 Si ya tienes una Warlock en [UTM](https://mac.getutm.app), también aparece; otras máquinas no. A esa sadnji llega por la red local de tu Mac, y escribes su contraseña una vez, en una terminal. Necesita unos paquetes: `sudo dnf install tigervnc-server podman ansible-core ansible-collection-containers-podman`.
@@ -157,4 +157,4 @@ npm start
 
 En Mac puedes hacer doble clic en `install.command`: arma la app en tu propio equipo, la pone en Aplicaciones y la abre.
 
-Licencia MIT. Proyecto independiente, sin relación con Anthropic ni OpenAI.
+Licencia MIT. Proyecto independiente, sin relación con Anthropic ni OpenAI. El escritorio de **Machine** lo dibuja [noVNC](https://github.com/novnc/noVNC), con licencia MPL 2.0, y la máquina corre con [vfkit](https://github.com/crc-org/vfkit), con licencia Apache 2.0. Warlock también es Apache 2.0; viene dentro de las descargas, no en este repositorio.
