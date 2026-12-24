@@ -1,0 +1,3 @@
+#!/bin/sh
+echo "               total        used        free      shared  buff/cache   available"
+echo "Mem:            7906        1568         813          13        5867        6337"
