@@ -2,6 +2,8 @@
 echo "sudo $*" >> "$FAKE_VM/log"; case $1 in
 chpasswd) cat > "$FAKE_VM/password" ;;
 dnf|systemctl|loginctl|cloud-init|timedatectl|firewall-cmd) exit 0 ;;
+mkdir) exit 0 ;;
+tee) cat > /dev/null ;; # nothing outside the pretended machine is touched
 touch|rm) echo "$*" >> "$FAKE_VM/closed" ;;
 *) exec "$@" ;;
 esac

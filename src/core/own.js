@@ -55,6 +55,10 @@ end) # what sadnji needs, and the door used for the installation is closed: from
   [ -z "$2" ] || sudo timedatectl set-timezone "$2" || true
   # sadnji comes in through the channel of the machine, so SSH does not need to listen on the network
   if systemctl is-active -q sshd-vsock.socket; then sudo systemctl disable --now sshd.service >/dev/null 2>&1; sudo firewall-cmd -q --permanent --zone=warlock --remove-service=ssh; sudo firewall-cmd -q --reload; fi
+  # Fedora's image brings half of the sound, which fails each time it is asked for. There is no sound card here, so it is not asked for
+  [ -e /usr/lib/systemd/user/pipewire.service ] || { sudo systemctl --global disable pipewire-pulse.socket; systemctl --user stop pipewire-pulse.socket; } >/dev/null 2>&1
+  # a program that does not want to close holds the machine 15 seconds when it turns off, not 45
+  for k in system user; do sudo mkdir -p /etc/systemd/$k.conf.d; printf '[Manager]\nDefaultTimeoutStopSec=15s\n' | sudo tee /etc/systemd/$k.conf.d/60-sadnji.conf >/dev/null; done
   sudo touch /etc/cloud/cloud-init.disabled; rm -rf "$d/warlock"; sudo rm -f /etc/sudoers.d/90-cloud-init-users ;;
 esac
 }
