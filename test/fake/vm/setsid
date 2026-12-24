@@ -1,3 +1,0 @@
-#!/bin/sh
-# a Mac has no setsid, and the tests run there too
-[ -x /usr/bin/setsid ] && exec /usr/bin/setsid "$@"; exec "$@"

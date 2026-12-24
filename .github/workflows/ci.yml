@@ -7,7 +7,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-latest]
+        os: [macos-latest, ubuntu-latest] # the scripts of Machine run on Linux
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v5
