@@ -1,6 +1,7 @@
 #!/bin/sh
 # A UTM with a copy, another machine and Warlock. $FAKE_VM/status says whether Warlock is on.
 echo "utmctl $*" >> "$FAKE_VM/log"; st=$(cat "$FAKE_VM/status")
+[ -e "$FAKE_VM/shut" ] && exit 0 # macOS did not let it ask
 case $1 in
 list) echo "UUID                                 Status   Name"; echo "AAAAAAAA-1111-2222-3333-444444444444 stopped  Windows 11"; echo "6D6ABA3D-C928-4D61-99AA-0CEDACA5FC4F $st  warlock-fedora"; echo "BBBBBBBB-1111-2222-3333-444444444444 stopped  warlock-fedora copia 22-dic" ;;
 ip-address) [ "$st" = started ] || exit 1; echo 10.88.0.1; echo 192.168.64.5; echo fe80::1 ;;

@@ -289,6 +289,7 @@ handle('mach:power', (up) => machines.power(up === true));
 handle('mach:forge', async (what) => { const { name, user, password } = what ?? {}; const made = machines.forge({ name, user, password }, (m) => send('forging', m)); if (typeof name === 'string') await remember({ machine: { ...machines.chosen, id: `own:${name}` } }); await made; });
 handle('mach:forget', async (name) => { await machines.forget(name); await remember({ machine: machines.chosen }); });
 handle('mach:again', () => machines.again());
+handle('mach:allow', () => shell.openExternal('x-apple.systempreferences:com.apple.preference.security?Privacy_Automation'));
 handle('mach:check', (name) => { goodName(name); });
 handle('mach:make', ({ name, distro }) => machines.make({ name, distro }, (m) => send('making', m)));
 handle('mach:pod', (op, name) => machines.pod(op, name));
