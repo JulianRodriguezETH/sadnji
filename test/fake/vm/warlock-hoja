@@ -1,0 +1,2 @@
+#!/bin/sh
+echo "roadmap on $DISPLAY" >> "$FAKE_VM/log"

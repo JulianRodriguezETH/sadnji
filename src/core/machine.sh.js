@@ -67,9 +67,13 @@ main "$@" </dev/null
 export const DESKTOP = String.raw`
 scale=$1; D=$XDG_RUNTIME_DIR/sadnji; [ -n "$XDG_RUNTIME_DIR" ] || D=/tmp/sadnji-$(id -u); mkdir -p -m 700 "$D"
 command -v Xvnc >/dev/null || { echo "This machine cannot show its desktop yet. In it, run: sudo dnf install tigervnc-server" >&2; exit 3; }
-# Letters and window borders twice as big on a Retina screen. Borders do not grow, they come in sizes, and Warlock puts its own when it starts, so this waits for it
+# Letters and window borders twice as big on a Retina screen. Borders do not grow, they come in sizes, and Warlock puts its own when it starts, so this waits for it.
+# Warlock opens its roadmap once for each person, and the desktop you see in UTM may have it already: then this one opens its own.
+# The brackets keep this text from finding itself, and Warlock from taking it for its roadmap
 DRESS='set() { xfconf-query -c "$1" -p "$2" -n -t "$3" -s "$4" 2>/dev/null; }; set xsettings /Gdk/WindowScalingFactor int "$1"; set xfwm4 /general/use_compositing bool false
   [ "$1" = 2 ] && [ -d /usr/share/themes/Default-xhdpi/xfwm4 ] && { for i in 1 2 3 4 5 6 7 8 9 10 11 12; do sleep 2; [ "$(xfconf-query -c xfwm4 -p /general/theme 2>/dev/null)" = Default-xhdpi ] || set xfwm4 /general/theme string Default-xhdpi; done & }
+  here() { for p in $(pgrep -u "$(id -u)" -f "$1"); do grep -qszx "DISPLAY=$DISPLAY" "/proc/$p/environ" && return 0; done; return 1; }
+  pgrep -u "$(id -u)" -f "bin/warlock-hoj[a]" >/dev/null && command -v warlock-hoja >/dev/null && { for i in 1 2 3 4 5 6 7 8 9 10 11 12; do sleep 1; here "^xfdesktop" && break; done; here "bin/warlock-hoj[a]" || exec warlock-hoja >/dev/null 2>&1; } &
   exec xfce4-session'
 alive() { [ -S "$D/s" ] && [ -s "$D/pid" ] && kill -0 "$(cat "$D/pid")" 2>/dev/null; }
 if ! alive || [ "$(cat "$D/scale" 2>/dev/null)" != "$scale" ]; then

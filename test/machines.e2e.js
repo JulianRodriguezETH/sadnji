@@ -1,6 +1,6 @@
 // Machines in the real app: the machine is pretended, its scripts and its desktop (a real Xvnc) are not.
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawn } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import os from 'node:os';
@@ -19,10 +19,11 @@ try {
   await w.fill('#muser', 'a b'); await w.click('[data-key]'); await w.waitForSelector('.toast'); assert.match(await w.textContent('.toast'), /not a user name/); await w.fill('#muser', 'julian'); await w.click('[data-key]'); await until(async () => (await w.evaluate(() => document.querySelector('.term:not(.pair) .xterm-rows')?.textContent ?? '')).includes('password:'), 'the question'); await w.keyboard.type('letmein'); await w.keyboard.press('Enter');
   await until(async () => (await w.evaluate(() => document.querySelector('.term:not(.pair) .xterm-rows')?.textContent ?? '')).includes('Done.'), 'the key'); assert.match(log(), /julian@192\.168\.64\.5/); assert.equal(JSON.parse(readFileSync(path.join(data, 'settings.json'), 'utf8')).machine.user, 'julian');
   // the desktop: live, as sharp as the screen, and as big as its place
-  await w.click('nav [data-view=machines]'); await w.waitForSelector('.live canvas'); await until(async () => !(await w.isVisible('.mwait')), 'the desktop'); const same = () => w.evaluate(() => { const c = document.querySelector('.live canvas'); const b = document.querySelector('.live').getBoundingClientRect(); return [c.width, c.height, Math.round(b.width * 2), Math.round(b.height * 2)]; });
+  const other = spawn('sh', ['-c', 'sleep 60; : bin/warlock-hoja'], { stdio: 'ignore' }); await w.click('nav [data-view=machines]'); await w.waitForSelector('.live canvas'); await until(async () => !(await w.isVisible('.mwait')), 'the desktop'); const same = () => w.evaluate(() => { const c = document.querySelector('.live canvas'); const b = document.querySelector('.live').getBoundingClientRect(); return [c.width, c.height, Math.round(b.width * 2), Math.round(b.height * 2)]; });
   await until(async () => { const [a, b, c, d] = await same(); return a === c && b === d; }, 'the size'); assert.match(log(), /session scale 2/); await w.waitForTimeout(FAKE_DESKTOP ? 5000 : 500); if (shots) await w.screenshot({ path: `${shots}/desk.png` });
   if (!FAKE_DESKTOP) { const xev = () => readFileSync(path.join(vm, 'xev'), 'utf8'); await w.mouse.click(200, 300); await w.waitForTimeout(200); await w.keyboard.press('k'); await until(() => /ButtonPress[\s\S]*KeyPress[^\n]*[\s\S]*keysym 0x6b, k\)/.test(xev()), 'the mouse and the keys'); assert.match(xev(), /ButtonPress event[\s\S]*?root:\(3\d\d,\d+\)/, 'a click lands where it was made');
     await w.evaluate(() => window.bridge.clip('from the Mac')); assert.equal(await w.evaluate(() => window.bridge.clip()), 'from the Mac'); await w.keyboard.press('Meta+v'); await until(() => /KeyPress[^\n]*[\s\S]*?keysym 0xff63, Insert\)/.test(xev()), 'the paste'); }
+  await until(() => /roadmap on :9/.test(log()), 'the roadmap of this desktop, though another desktop has one', 25_000); other.kill();
   await w.click('#mbig'); await until(async () => { const [a, b, c, d] = await same(); return a === c && b === d; }, 'the bigger size'); assert.equal(await w.isVisible('.pods'), false); await w.click('#mbig');
   // pods
   await until(() => w.isVisible('#podnew'), 'the pods'); assert.match(await w.textContent('.pods .none'), /small Linux of its own/); await w.click('#podnew'); await w.fill('#podname', 'Bank'); await w.click('.npod .key:not(.soft)'); await until(async () => /lowercase/.test((await w.textContent('.toast').catch(() => '')) ?? ''), 'the reason'); await w.fill('#podname', 'bank-api'); await w.click('.npod .key:not(.soft)'); await w.waitForSelector('.pods .making'); await until(async () => /Ansible/.test(await w.textContent('.pods .making').catch(() => '')), 'the step'); if (shots) await w.screenshot({ path: `${shots}/making.png` });

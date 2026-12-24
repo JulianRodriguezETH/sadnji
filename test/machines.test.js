@@ -20,7 +20,7 @@ test('names that could be read as something else are turned down', () => { for (
 test('reads the pods and what they use', () => {
   const s = readPods('{"mem":[1008,7941],"pods":[{"Name":"b","Status":"Running","Labels":{"sadnji.distro":"redhat"}},{"Name":"a","Status":"Exited","Labels":{"sadnji.distro":"__proto__"}},{"Name":"<img>","Status":"Running"}],"stats":[{"name":"b-dev","mem_usage":"11.4MB / 8.3GB"}]}'); assert.deepEqual(s, { mem: { used: 1008, all: 7941 }, pods: [{ name: 'a', distro: 'fedora', on: false, mem: null }, { name: 'b', distro: 'redhat', on: true, mem: 11400000 }] });
 });
-test('the scripts are valid, and nothing from outside is written into them', { skip }, () => { for (const s of [PODS, DESKTOP]) { execFileSync('bash', ['-n'], { input: s }); assert.doesNotMatch(s, /undefined|\[object|PLAYBOOK/); } });
+test('the scripts are valid, and nothing from outside is written into them', { skip }, () => { for (const s of [PODS, DESKTOP]) { execFileSync('bash', ['-n'], { input: s }); assert.doesNotMatch(s, /undefined|\[object|PLAYBOOK/); assert.doesNotMatch(s, /bin\/warlock-hoja/, 'Warlock would take the script for its roadmap'); } });
 
 test('off, starting, locked and ready', { skip }, async () => {
   assert.equal((await new Machines({ home: dir, dir, utm: null }).state()).stage, 'none'); let s = await m.state(); assert.equal(s.stage, 'off'); assert.equal(s.on.name, 'warlock-fedora'); await assert.rejects(m.pod('stop', 'a'), /off/);
