@@ -7,6 +7,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { DESKTOP, PODS } from './machine.sh.js';
 import { goodMachine, Own, SETUP, suggest } from './own.js';
+import { findInUtm } from './utm.js';
 
 /** Each project picks its Linux. Warlock is Fedora with the tools of the machine it lives in. */
 export const DISTROS = {
@@ -35,8 +36,8 @@ export function readPods(text) {
 }
 
 export class Machines {
-  constructor({ home = os.homedir(), dir, utm, ssh = '/usr/bin/ssh', keygen = '/usr/bin/ssh-keygen', chosen = {}, own = {} } = {}) {
-    Object.assign(this, { home, dir, ssh, keygen, chosen }); this.utm = utm !== undefined ? utm : ['/Applications/UTM.app', path.join(home, 'Applications/UTM.app')].map((d) => path.join(d, 'Contents/MacOS/utmctl')).find((f) => existsSync(f)) ?? null; this.key = path.join(home, '.ssh/sadnji_warlock'); this.making = null;
+  constructor({ home = os.homedir(), dir, utm, ssh = '/usr/bin/ssh', keygen = '/usr/bin/ssh-keygen', chosen = {}, own = {}, apple = process.arch === 'arm64' } = {}) {
+    Object.assign(this, { home, dir, ssh, keygen, chosen, apple }); this.utm = utm !== undefined ? utm : ['/Applications/UTM.app', path.join(home, 'Applications/UTM.app')].map((d) => path.join(d, 'Contents/MacOS/utmctl')).find((f) => existsSync(f)) ?? null; this.key = path.join(home, '.ssh/sadnji_warlock'); this.making = null;
     this.own = new Own({ root: path.join(home, '.sadnji'), ...own, enter: (name, user, args, input = '', timeout = 60_000) => this.exec(this.ssh, ['-T', ...this.way({ id: `own:${name}`, name, own: true, user }, { share: false }), 'bash', '-s', '--', ...args], { input: Buffer.concat([Buffer.from(SETUP), Buffer.from(input)]), timeout }) });
   }
   exec(bin, args, { input, line, timeout = 20_000 } = {}) {
@@ -49,7 +50,8 @@ export class Machines {
   }
   /** UTM's list always has a heading. When there is none, macOS did not let sadnji ask, and that has to be said. */
   async inUtm() { this.shut = false; if (!this.utm) return []; let t = ''; try { t = await this.exec(this.utm, ['list'], { timeout: 120_000 }); } catch (e) { if (!/-1743|not (authori[sz]ed|allowed|permitted)/i.test(e.all ?? '')) throw e; } this.shut = !/^UUID/m.test(t); return readList(t).filter(isWarlock); }
-  async list() { return [...this.own.list(), ...await this.inUtm()]; }
+  /** With one of our own there is nothing to look for in UTM, and asking would open it. */
+  async list() { const mine = this.own.list(); return mine.some((m) => m.ready) ? mine : [...mine, ...await this.inUtm()]; }
   get user() { return this.chosen.user && USER.test(this.chosen.user) ? this.chosen.user : os.userInfo().username; }
   async current() { const mine = this.own.list(); const list = mine.some((m) => m.id === this.chosen.id) ? mine : await this.list(); // UTM is only asked when it is the one in use: asking opens it
     const id = list.some((m) => m.id === this.chosen.id) ? this.chosen.id : guess(list); return { list, on: list.find((m) => m.id === id) ?? null }; }
@@ -64,7 +66,7 @@ export class Machines {
   async inside(script, args, opt) { const { on } = await this.current(); const ip = await this.place(on); if (!ip) throw new Error('The machine is off.'); return this.exec(this.ssh, ['-T', ...this.way(ip), 'bash', '-s', '--', ...args], { input: script, ...opt }); }
   /** Everything the page shows: whether there is a machine, whether it can be entered, and its projects. */
   async state() {
-    const { list, on } = await this.current(); const forging = this.own.busy; const base = { list, on, user: on?.user ?? this.user, making: this.making, can: this.own.can, me: suggest(os.userInfo().username), apple: process.arch === 'arm64', shut: !!this.shut }; if (forging) return { ...base, stage: 'forging', forging }; if (!on) return { ...base, stage: list.length ? 'choose' : 'none' }; if (on.own && !on.ready) return { ...base, stage: 'halfway', needs: this.own.read(on.name).step === 'disk' };
+    if (!this.tidied && !this.own.busy) { this.tidied = true; await this.own.tidy(); } const { list, on } = await this.current(); const forging = this.own.busy; const base = { list, on, user: on?.user ?? this.user, making: this.making, can: this.own.can, me: suggest(os.userInfo().username), apple: this.apple, shut: !!this.shut }; if (forging) return { ...base, stage: 'forging', forging }; if (!on) return { ...base, stage: list.length ? 'choose' : 'none' }; if (on.own && !on.ready) return { ...base, stage: 'halfway', needs: this.own.read(on.name).step === 'disk' };
     if (on.status !== 'started') return { ...base, stage: ['starting', 'resuming'].includes(on.status) ? 'starting' : 'off' }; const ip = await this.place(on); if (!ip) return { ...base, stage: 'starting' };
     if (!existsSync(this.key)) return { ...base, stage: 'locked' };
     try { return { ...base, stage: 'ready', ...readPods(await this.exec(this.ssh, ['-T', ...this.way(ip), 'bash', '-s', '--', 'list'], { input: PODS })) }; } catch (e) { if (/Permission denied/.test(e.all ?? e.message)) return { ...base, stage: 'locked' }; if (e.code === 255 || /too long|refused|timed out|No route/i.test(e.message)) return { ...base, stage: 'starting' }; return { ...base, stage: 'ready', mem: null, pods: [], why: e.message }; }
@@ -87,6 +89,15 @@ export class Machines {
   }
   /** A machine of your own, from nothing. The password goes straight into the machine: it is not kept or written here. */
   async forge({ name, user, password }, tell) { goodMachine(name); const mine = this.own.list().find((m) => m.name !== name); if (mine) throw new Error(`You already have ${mine.name}. One Warlock is enough: each project goes in a pod inside it.`); if ((await this.list()).some((m) => m.name === name && !(m.own && !m.ready))) throw new Error(`There is already a machine called ${name}.`); const key = await this.pub(); this.chosen = { ...this.chosen, id: `own:${name}` }; await this.own.make({ name, user, password, key }, tell); }
+  /** Brings the Warlock of UTM here, so UTM is not needed any more. It has to be off while its disk is copied. */
+  async bring(id, tell) {
+    if (!this.apple) throw new Error('Warlock needs a Mac with an Apple chip.');
+    const it = (await this.list()).find((m) => m.id === id && !m.own); if (!it) throw new Error('That machine is gone.'); const mine = this.own.list()[0]; if (mine) throw new Error(`You already have ${mine.name}. One Warlock is enough: each project goes in a pod inside it.`); const name = goodMachine(it.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^[^a-z]+|-+$/g, '').slice(0, 30)); const from = findInUtm(this.home, id);
+    if (this.own.busy) throw new Error(`${this.own.busy.name} is still being made.`);
+    if (it.status !== 'stopped') { this.own.busy = { name, step: 'Turning it off in UTM', part: null, brought: true }; tell?.(this.own.busy); try { await this.exec(this.utm, ['stop', id, '--request'], { timeout: 60_000 }); let off = false; for (let i = 0; i < 120 && !off; i++) { off = (await this.inUtm()).find((m) => m.id === id)?.status === 'stopped'; if (!off) await new Promise((r) => { setTimeout(r, 1000); }); } if (!off) throw new Error('It did not turn off in UTM. Turn it off there and try again.'); } finally { this.own.busy = null; } }
+    await this.own.bring({ ...from, name, user: this.user }, tell); this.chosen = { ...this.chosen, id: `own:${name}` };
+    if (!/ (started|starting|paused|pausing|resuming|stopping) /.test(await this.exec(this.utm, ['list']).catch(() => ' started '))) await this.exec('/usr/bin/osascript', ['-e', 'tell application id "com.utmapp.UTM" to quit']).catch(() => {}); // nothing else runs in it
+  }
   async forget(name) { goodMachine(name); if (!this.own.list().some((m) => m.name === name)) throw new Error('That machine is gone.'); await this.own.remove(name); if (this.chosen.id === `own:${name}`) this.chosen = { user: this.chosen.user }; }
   /** For one that hangs while it starts, which happens to UTM: off for good, and on again. */
   async again() { const { on } = await this.current(); if (!on) throw new Error('Choose a machine first.'); if (on.own) { await this.own.stop(on.name, true); for (let i = 0; i < 50 && this.own.alive(on.name); i++) await new Promise((r) => { setTimeout(r, 100); }); await this.own.start(on.name); return; } await this.exec(this.utm, ['stop', on.id, '--force'], { timeout: 60_000 }); for (let i = 0; i < 40; i++) { if ((await this.current()).on?.status === 'stopped') break; await new Promise((r) => { setTimeout(r, 500); }); } await this.exec(this.utm, ['start', on.id], { timeout: 60_000 }); }

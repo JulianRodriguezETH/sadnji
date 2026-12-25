@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>Backend</key>
+	<string>QEMU</string>
+	<key>ConfigurationVersion</key>
+	<integer>4</integer>
+	<key>Drive</key>
+	<array>
+		<dict>
+			<key>Identifier</key>
+			<string>11111111-AAAA-BBBB-CCCC-222222222222</string>
+			<key>ImageType</key>
+			<string>CD</string>
+			<key>Interface</key>
+			<string>USB</string>
+		</dict>
+		<dict>
+			<key>Identifier</key>
+			<string>33333333-AAAA-BBBB-CCCC-444444444444</string>
+			<key>ImageName</key>
+			<string>33333333-AAAA-BBBB-CCCC-444444444444.qcow2</string>
+			<key>ImageType</key>
+			<string>Disk</string>
+			<key>Interface</key>
+			<string>VirtIO</string>
+		</dict>
+	</array>
+	<key>Information</key>
+	<dict>
+		<key>Name</key>
+		<string>warlock-fedora</string>
+		<key>UUID</key>
+		<string>6D6ABA3D-C928-4D61-99AA-0CEDACA5FC4F</string>
+	</dict>
+	<key>Network</key>
+	<array>
+		<dict>
+			<key>MacAddress</key>
+			<string>AE:2E:A7:01:02:03</string>
+		</dict>
+	</array>
+	<key>System</key>
+	<dict>
+		<key>Architecture</key>
+		<string>aarch64</string>
+	</dict>
+</dict>
+</plist>

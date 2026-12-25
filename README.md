@@ -89,7 +89,7 @@ There is **one Warlock**, not one machine per project, so memory is spent once. 
 - The desktop turns itself off ten minutes after you leave the tab, and gives back its memory. Pods keep working. There is no sound.
 - Removing a pod, or turning the machine off, always asks first.
 
-If you already have a Warlock in [UTM](https://mac.getutm.app), it shows up too; other machines do not. sadnji reaches that one over the local network of your Mac, and you type its password once, in a terminal. It needs a few packages: `sudo dnf install tigervnc-server podman ansible-core ansible-collection-containers-podman`.
+If you already have a Warlock in [UTM](https://mac.getutm.app), it shows up too; other machines do not. **Bring it into sadnji** copies its disk and runs it without UTM, which does not open again; the one in UTM stays as it was. Until then, sadnji reaches that one over the local network of your Mac, and you type its password once, in a terminal. It needs a few packages: `sudo dnf install tigervnc-server podman ansible-core ansible-collection-containers-podman`.
 
 ## The dashboard
 

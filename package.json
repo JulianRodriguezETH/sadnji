@@ -1,6 +1,6 @@
 {
   "name": "sadnji",
-  "version": "0.27.1",
+  "version": "0.28.0",
   "description": "A mixing desk for Claude Code and Codex. Blend both versions of a change with a crossfader, each one tested against the other's tests.",
   "main": "src/main.js",
   "scripts": {
@@ -83,7 +83,8 @@
         "NSDownloadsFolderUsageDescription": "So Claude and Codex can work in the folder you choose.",
         "NSDesktopFolderUsageDescription": "So Claude and Codex can work in the folder you choose.",
         "NSAppleEventsUsageDescription": "To find your Warlock in UTM, and to turn it on and off.",
-        "NSLocalNetworkUsageDescription": "To reach your Warlock in UTM, which is inside this Mac."
+        "NSLocalNetworkUsageDescription": "To reach your Warlock in UTM, which is inside this Mac.",
+        "NSAppDataUsageDescription": "To copy your Warlock out of UTM, when you ask for it."
       },
       "hardenedRuntime": false,
       "artifactName": "sadnji-${version}-mac-${arch}.${ext}"

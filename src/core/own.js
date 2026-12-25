@@ -3,8 +3,8 @@
 // sadnji talks to it through a channel between the Mac and the machine, not through the network.
 import { spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { closeSync, createReadStream, createWriteStream, existsSync, mkdirSync, openSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { chmod, readFile, rename, rm, statfs } from 'node:fs/promises';
+import { closeSync, constants, createReadStream, createWriteStream, existsSync, mkdirSync, openSync, readdirSync, readFileSync, readSync, writeFileSync } from 'node:fs';
+import { chmod, copyFile, readFile, rename, rm, statfs } from 'node:fs/promises';
 import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
@@ -68,6 +68,8 @@ main "$@" 9<&0 </dev/null
 /** The time zone of the Mac, so the clock of the machine says the same. */
 export const zone = (z = Intl.DateTimeFormat().resolvedOptions().timeZone) => (/^[A-Za-z][A-Za-z0-9_+-]*(\/[A-Za-z0-9_+-]+){0,2}$/.test(z ?? '') ? z : 'UTC');
 
+const newMac = (name) => `52:54:00:${createHash('sha256').update(`${name}${Date.now()}${Math.random()}`).digest('hex').slice(0, 6).match(/../g).join(':')}`;
+
 export class Own {
   /** `enter(d, user, args, input)` runs something inside; `root` holds every machine, one folder each. */
   constructor({ root, bundle, enter, parts = PARTS, disk = DISK, room = ROOM }) { Object.assign(this, { root, bundle, enter, parts, disk, room }); this.busy = null; }
@@ -77,6 +79,8 @@ export class Own {
   read(name) { try { return JSON.parse(readFileSync(path.join(this.dir(name), 'machine.json'), 'utf8')); } catch { return null; } }
   save(name, more) { const m = { ...this.read(name), ...more }; writeFileSync(path.join(this.dir(name), 'machine.json'), JSON.stringify(m, null, 2), { mode: 0o600 }); return m; }
   list() { if (!existsSync(this.root)) return []; return readdirSync(this.root).filter((n) => NAME.test(n)).map((n) => [n, this.read(n)]).filter(([, m]) => m).map(([n, m]) => ({ id: `own:${n}`, name: n, own: true, user: m.user, ready: m.step === 'ready', status: this.alive(n) ? 'started' : 'stopped' })); }
+  /** What a copy or a download left when sadnji was closed in the middle: a folder without its settings, which nothing uses. */
+  async tidy() { if (existsSync(this.root)) for (const n of readdirSync(this.root)) if (NAME.test(n) && !this.busy && !existsSync(path.join(this.root, n, 'machine.json')) && existsSync(path.join(this.root, n, 'disk.raw'))) await rm(path.join(this.root, n), { recursive: true, force: true }); }
   alive(name) { try { const pid = Number(readFileSync(path.join(this.dir(name), 'pid'), 'utf8')); if (!(pid > 1)) return false; process.kill(pid, 0); return existsSync(path.join(this.dir(name), 'vm.sock')); } catch { return false; } }
   ask(name, state) {
     return new Promise((ok, no) => { const r = http.request({ socketPath: path.join(this.dir(name), 'vm.sock'), path: '/vm/state', method: state ? 'POST' : 'GET', timeout: 5000, headers: state ? { 'Content-Type': 'application/json' } : {} }, (a) => { let t = ''; a.on('data', (d) => { t += d; }); a.on('end', () => (a.statusCode < 300 ? ok(t) : no(new Error(t || 'The machine did not answer.')))); }); r.on('error', no); r.on('timeout', () => r.destroy(new Error('The machine did not answer.'))); r.end(state ? JSON.stringify({ state }) : undefined); });
@@ -106,8 +110,8 @@ export class Own {
       const was = { step: old?.step ?? 'new' }; step('Downloading the runner', 0); const runner = await this.part(this.parts.runner, (n) => step('Downloading the runner', n)); await chmod(runner, 0o700);
       if (was.step === 'new') {
         step('Downloading Fedora', 0); const img = await this.part(this.parts.fedora, (n) => step('Downloading Fedora', n)); step('Making the disk', 0); mkdirSync(d, { recursive: true, mode: 0o700 }); await toRaw(img, path.join(d, 'disk.raw'), this.disk, (n) => step('Making the disk', n));
-        writeFileSync(path.join(d, 'user-data'), userData(user, key), { mode: 0o600 }); writeFileSync(path.join(d, 'meta-data'), `instance-id: sadnji-${name}-${Date.now()}\nlocal-hostname: ${name}\n`, { mode: 0o600 }); const mac = `52:54:00:${createHash('sha256').update(`${name}${Date.now()}${Math.random()}`).digest('hex').slice(0, 6).match(/../g).join(':')}`;
-        this.save(name, { user, mac, cpus: Math.min(4, Math.max(2, os.cpus().length - 2)), memory: memoryFor(os.totalmem()), step: 'disk' }); was.step = 'disk';
+        writeFileSync(path.join(d, 'user-data'), userData(user, key), { mode: 0o600 }); writeFileSync(path.join(d, 'meta-data'), `instance-id: sadnji-${name}-${Date.now()}\nlocal-hostname: ${name}\n`, { mode: 0o600 }); 
+        this.save(name, { user, mac: newMac(name), cpus: Math.min(4, Math.max(2, os.cpus().length - 2)), memory: memoryFor(os.totalmem()), step: 'disk' }); was.step = 'disk';
       }
       const who = this.read(name).user; const inside = (args, input, timeout) => this.enter(name, who, args, input, timeout); step('Turning it on'); await this.start(name); await this.wait(name, () => inside(['true'], '', 15_000));
       if (was.step === 'disk') { if (!password) throw Object.assign(new Error('Type the password for your user again.'), { password: true }); goodPassword(password); step('Your user and your password'); await inside(['password'], `${password}\n`); step('Sending Warlock'); await inside(['unpack'], await readFile(this.bundle), 300_000); this.save(name, { step: 'sent' }); was.step = 'sent'; }
@@ -118,6 +122,17 @@ export class Own {
       }
       step('The last touches'); await inside(['end', zone()], '', 600_000); await rm(path.join(d, 'user-data'), { force: true }); writeFileSync(path.join(d, 'user-data'), '#cloud-config\n{}\n', { mode: 0o600 }); this.save(name, { step: 'ready' }); step('Ready', 1);
     } finally { this.busy = null; }
+  }
+  /** Brings a machine from UTM: a copy of its disk, run from here on without UTM. The one in UTM is only read, and if the copy does not start it is thrown away. */
+  async bring({ name, user, disk, bytes, mac }, tell = () => {}) {
+    goodMachine(name); if (this.busy) throw new Error(`${this.busy.name} is still being made.`); if (this.read(name)) throw new Error(`There is already a machine called ${name}.`); const d = this.dir(name); const step = (text, part = null) => { this.busy = { name, step: text, part, brought: true }; tell(this.busy); }; step('Starting');
+    try {
+      mkdirSync(this.root, { recursive: true, mode: 0o700 }); const s = await statfs(this.root); const need = bytes + Math.min(5 * GB, this.room); if (s.bavail * s.bsize < need) throw new Error(`There is not enough room: it needs ${Math.ceil(need / GB)} GB free.`);
+      step('Downloading the runner', 0); await chmod(await this.part(this.parts.runner, (n) => step('Downloading the runner', n)), 0o700);
+      step('Copying its disk', 0); await rm(d, { recursive: true, force: true }); mkdirSync(d, { mode: 0o700 }); const raw = path.join(d, 'disk.raw'); const h = Buffer.alloc(4); const f = openSync(disk, 'r'); readSync(f, h, 0, 4, 0); closeSync(f); if (h.toString('latin1') === 'QFI\xfb') await toRaw(disk, raw, 0, (n) => step('Copying its disk', n)); else await copyFile(disk, raw, constants.COPYFILE_FICLONE); await chmod(raw, 0o600);
+      writeFileSync(path.join(d, 'user-data'), '#cloud-config\n{}\n', { mode: 0o600 }); writeFileSync(path.join(d, 'meta-data'), `instance-id: sadnji-${name}\n`, { mode: 0o600 }); this.save(name, { user, mac: mac ?? newMac(name), cpus: Math.min(4, Math.max(2, os.cpus().length - 2)), memory: memoryFor(os.totalmem()), from: 'utm', step: 'ready' });
+      step('Turning it on'); await this.start(name); await this.wait(name, () => this.enter(name, user, ['true'], '', 15_000).catch((e) => { if (!/Permission denied/.test(e.all ?? '')) throw e; })); step('Ready', 1);
+    } catch (e) { if (this.alive(name)) { await this.ask(name, 'HardStop').catch(() => {}); for (let i = 0; i < 80 && this.alive(name); i++) await new Promise((r) => { setTimeout(r, 100); }); } await rm(d, { recursive: true, force: true }); throw new Error(`${e.message} It is still in UTM, as it was.`, { cause: e }); } finally { this.busy = null; }
   }
   idle = 0;
   async wait(name, f) { for (let i = 0; i < 90; i++) { try { await f(); return; } catch (e) { if (!this.alive(name)) throw new Error(`The machine turned off by itself. ${this.why(this.dir(name))}`.trim()); if (i === 89) throw new Error('The machine is on, but it does not answer.', { cause: e }); } await new Promise((r) => { setTimeout(r, this.pace ?? 2000); }); } }

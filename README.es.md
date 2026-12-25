@@ -89,7 +89,7 @@ Hay **una sola Warlock**, no una máquina por proyecto, así que la memoria se g
 - El escritorio se apaga solo diez minutos después de salir de la pestaña y devuelve su memoria. Los pods siguen trabajando. No tiene sonido.
 - Borrar un pod, o apagar la máquina, siempre pregunta antes.
 
-Si ya tienes una Warlock en [UTM](https://mac.getutm.app), también aparece; otras máquinas no. A esa sadnji llega por la red local de tu Mac, y escribes su contraseña una vez, en una terminal. Necesita unos paquetes: `sudo dnf install tigervnc-server podman ansible-core ansible-collection-containers-podman`.
+Si ya tienes una Warlock en [UTM](https://mac.getutm.app), también aparece; otras máquinas no. **Bring it into sadnji** copia su disco y la corre sin UTM, que no se vuelve a abrir; la de UTM queda como estaba. Mientras tanto, a esa sadnji llega por la red local de tu Mac, y escribes su contraseña una vez, en una terminal. Necesita unos paquetes: `sudo dnf install tigervnc-server podman ansible-core ansible-collection-containers-podman`.
 
 ## El tablero
 

@@ -1,8 +1,10 @@
 // Machines in the real app: the machine is pretended, its scripts and its desktop (a real Xvnc) are not.
 import assert from 'node:assert/strict';
 import { execFileSync, spawn } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
+import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
 import { _electron } from 'playwright-core';
@@ -10,7 +12,10 @@ import { _electron } from 'playwright-core';
 if (!['/usr/bin/Xvnc', '/usr/bin/nc', '/usr/bin/dbus-run-session', '/usr/bin/xev'].every((f) => existsSync(f))) { console.log('machines: skipped, this computer has no Xvnc'); process.exit(0); }
 const dir = mkdtempSync(path.join(os.tmpdir(), 'm-')); const vm = path.join(dir, 'vm'); const home = path.join(dir, 'home'); const data = path.join(dir, 'data'); const fake = new URL('./fake/', import.meta.url).pathname; const shots = process.env.SHOTS; const { FAKE_DESKTOP } = process.env;
 for (const d of [path.join(vm, 'home/.ssh'), home, data]) mkdirSync(d, { recursive: true }); writeFileSync(path.join(vm, 'status'), 'stopped\n'); writeFileSync(path.join(vm, 'log'), ''); const log = () => readFileSync(path.join(vm, 'log'), 'utf8'); const until = async (f, why, ms = 15_000) => { const t = Date.now(); for (;;) { const r = await f(); if (r) return r; if (Date.now() - t > ms) throw new Error(`Waited too long: ${why}`); await new Promise((ok) => { setTimeout(ok, 100); }); } };
-const app = await _electron.launch({ executablePath: createRequire(import.meta.url)('electron'), args: [...(process.getuid?.() === 0 ? ['--no-sandbox'] : []), '--force-device-scale-factor=2', '.'], env: { ...process.env, HOME: home, SHELL: '/bin/sh', APP_TEST: data, APP_UTM: path.join(fake, 'utmctl'), APP_SSH: path.join(fake, 'ssh'), FAKE_VM: vm, FAKE_SLOW: '1.5', FAKE_DESKTOP: FAKE_DESKTOP ?? '' } });
+// where UTM keeps it, and who gives the runner
+const utm = path.join(home, 'Library/Containers/com.utmapp.UTM/Data/Documents/warlock-fedora.utm'); mkdirSync(path.join(utm, 'Data'), { recursive: true }); writeFileSync(path.join(utm, 'config.plist'), readFileSync(path.join(fake, 'config.plist'))); writeFileSync(path.join(utm, 'Data/33333333-AAAA-BBBB-CCCC-444444444444.qcow2'), readFileSync(path.join(fake, 'zlib.qcow2')));
+const web = http.createServer((q, r) => { setTimeout(() => r.end(readFileSync(path.join(fake, 'vfkit'))), 1500); }); await new Promise((ok) => { web.listen(0, '127.0.0.1', ok); }); const parts = { runner: { url: `http://127.0.0.1:${web.address().port}/vfkit`, sum: createHash('sha256').update(readFileSync(path.join(fake, 'vfkit'))).digest('hex'), file: 'vfkit', bytes: 1 } };
+const app = await _electron.launch({ executablePath: createRequire(import.meta.url)('electron'), args: [...(process.getuid?.() === 0 ? ['--no-sandbox'] : []), '--force-device-scale-factor=2', '.'], env: { ...process.env, HOME: home, SHELL: '/bin/sh', APP_TEST: data, APP_UTM: path.join(fake, 'utmctl'), APP_SSH: path.join(fake, 'ssh'), APP_PARTS: JSON.stringify(parts), FAKE_VM: vm, FAKE_SLOW: '1.5', FAKE_DESKTOP: FAKE_DESKTOP ?? '' } });
 try {
   const w = await app.firstWindow(); const errors = []; w.on('pageerror', (e) => errors.push(e.message)); w.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
   await w.waitForTimeout(800); await w.click('#enter'); await w.waitForTimeout(600); const wait = () => w.textContent('.mwait p'); const at = (t) => until(async () => (await wait()).includes(t), t);
@@ -35,5 +40,8 @@ try {
   await w.click('[data-ask=bank-api]'); await w.click('[data-no]'); assert.equal(await w.locator('[data-open=bank-api]').count(), 1); await w.click('[data-ask=bank-api]'); await w.click('[data-yes]'); await w.waitForSelector('.pods .none');
   // the other views are one key away, even from inside the desktop
   await w.mouse.click(200, 300); await w.keyboard.press('Meta+3'); await until(() => w.isVisible('#v-rack'), 'the mixer'); await w.keyboard.press('Control+2'); await until(() => w.isVisible('#v-machines'), 'machines'); await until(async () => !(await w.isVisible('.mwait')), 'the desktop');
-  await w.click('#moff'); assert.equal(readFileSync(path.join(vm, 'status'), 'utf8').trim(), 'started', 'one click only asks'); await w.click('#moff'); await at('is off.'); assert.match(log(), /utmctl stop 6D6ABA3D-\S+ --request/); assert.deepEqual(errors, []); console.log('machines: ok');
-} finally { execFileSync('sh', ['-c', `pkill -f "[X]vnc :9 -rfbunixpath ${vm}" || true`]); await app.close(); rmSync(dir, { recursive: true, force: true }); }
+  await w.click('#moff'); assert.equal(readFileSync(path.join(vm, 'status'), 'utf8').trim(), 'started', 'one click only asks'); await w.click('#moff'); await at('is off.'); assert.match(log(), /utmctl stop 6D6ABA3D-\S+ --request/);
+  // and it can leave UTM
+  await w.click('[data-move]'); await at('Bring warlock-fedora into sadnji?'); if (shots) await w.screenshot({ path: `${shots}/move-1.png` }); await w.click('[data-back]'); await at('is off.'); await w.click('.mname'); await at('Your Warlock'); if (shots) await w.screenshot({ path: `${shots}/move-0.png` }); await w.click('[data-move]'); await w.click('[data-bring]'); await at('Bringing warlock-fedora'); if (shots) await w.screenshot({ path: `${shots}/move-2.png` });
+  await until(async () => /lives in sadnji now/.test((await w.textContent('.toast').catch(() => '')) ?? ''), 'the end'); await until(async () => !(await w.isVisible('.mwait')) && await w.locator('.live canvas').count() === 1, 'its desktop, without UTM'); if (shots) await w.screenshot({ path: `${shots}/move-3.png` }); assert.equal(JSON.parse(readFileSync(path.join(data, 'settings.json'), 'utf8')).machine.id, 'own:warlock-fedora'); const asked = log().split('utmctl').length; await w.waitForTimeout(6000); assert.equal(log().split('utmctl').length, asked, 'UTM is left alone'); assert.deepEqual(errors, []); console.log('machines: ok');
+} finally { execFileSync('sh', ['-c', `pkill -f "[X]vnc :9 -rfbunixpath ${vm}" || true`]); execFileSync('sh', ['-c', 'pkill -f "[f]ake/vfkit" || true; pkill -f "[.]parts/vfkit" || true']); await app.close(); web.close(); rmSync(dir, { recursive: true, force: true }); }
