@@ -37,7 +37,7 @@ export function readPods(text) {
 
 export class Machines {
   constructor({ home = os.homedir(), dir, utm, ssh = '/usr/bin/ssh', keygen = '/usr/bin/ssh-keygen', chosen = {}, own = {}, apple = process.arch === 'arm64' } = {}) {
-    Object.assign(this, { home, dir, ssh, keygen, chosen, apple }); this.utm = utm !== undefined ? utm : ['/Applications/UTM.app', path.join(home, 'Applications/UTM.app')].map((d) => path.join(d, 'Contents/MacOS/utmctl')).find((f) => existsSync(f)) ?? null; this.key = path.join(home, '.ssh/sadnji_warlock'); this.making = null;
+    Object.assign(this, { home, dir, ssh, keygen, chosen, apple }); this.utm = utm !== undefined ? utm : ['/Applications/UTM.app', path.join(home, 'Applications/UTM.app')].map((d) => path.join(d, 'Contents/MacOS/utmctl')).find((f) => existsSync(f)) ?? null; this.key = path.join(home, '.ssh/sadnji_warlock'); this.making = null; this.find = findInUtm;
     this.own = new Own({ root: path.join(home, '.sadnji'), ...own, enter: (name, user, args, input = '', timeout = 60_000) => this.exec(this.ssh, ['-T', ...this.way({ id: `own:${name}`, name, own: true, user }, { share: false }), 'bash', '-s', '--', ...args], { input: Buffer.concat([Buffer.from(SETUP), Buffer.from(input)]), timeout }) });
   }
   exec(bin, args, { input, line, timeout = 20_000 } = {}) {
@@ -90,9 +90,9 @@ export class Machines {
   /** A machine of your own, from nothing. The password goes straight into the machine: it is not kept or written here. */
   async forge({ name, user, password }, tell) { goodMachine(name); const mine = this.own.list().find((m) => m.name !== name); if (mine) throw new Error(`You already have ${mine.name}. One Warlock is enough: each project goes in a pod inside it.`); if ((await this.list()).some((m) => m.name === name && !(m.own && !m.ready))) throw new Error(`There is already a machine called ${name}.`); const key = await this.pub(); this.chosen = { ...this.chosen, id: `own:${name}` }; await this.own.make({ name, user, password, key }, tell); }
   /** Brings the Warlock of UTM here, so UTM is not needed any more. It has to be off while its disk is copied. */
-  async bring(id, tell) {
+  async bring(id, tell, pick) {
     if (!this.apple) throw new Error('Warlock needs a Mac with an Apple chip.');
-    const it = (await this.list()).find((m) => m.id === id && !m.own); if (!it) throw new Error('That machine is gone.'); const mine = this.own.list()[0]; if (mine) throw new Error(`You already have ${mine.name}. One Warlock is enough: each project goes in a pod inside it.`); const name = goodMachine(it.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^[^a-z]+|-+$/g, '').slice(0, 30)); const from = findInUtm(this.home, id);
+    const it = (await this.list()).find((m) => m.id === id && !m.own); if (!it) throw new Error('That machine is gone.'); const mine = this.own.list()[0]; if (mine) throw new Error(`You already have ${mine.name}. One Warlock is enough: each project goes in a pod inside it.`); const name = goodMachine(it.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^[^a-z]+|-+$/g, '').slice(0, 30)); const from = await this.find(this.home, id, (root) => pick?.(it.name, root));
     if (this.own.busy) throw new Error(`${this.own.busy.name} is still being made.`);
     if (it.status !== 'stopped') { this.own.busy = { name, step: 'Turning it off in UTM', part: null, brought: true }; tell?.(this.own.busy); try { await this.exec(this.utm, ['stop', id, '--request'], { timeout: 60_000 }); let off = false; for (let i = 0; i < 120 && !off; i++) { off = (await this.inUtm()).find((m) => m.id === id)?.status === 'stopped'; if (!off) await new Promise((r) => { setTimeout(r, 1000); }); } if (!off) throw new Error('It did not turn off in UTM. Turn it off there and try again.'); } finally { this.own.busy = null; } }
     await this.own.bring({ ...from, name, user: this.user }, tell); this.chosen = { ...this.chosen, id: `own:${name}` };

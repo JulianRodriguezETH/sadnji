@@ -288,7 +288,9 @@ handle('mach:use', async (id, user) => { await remember({ machine: await machine
 handle('mach:power', (up) => machines.power(up === true));
 handle('mach:forge', async (what) => { const { name, user, password } = what ?? {}; const made = machines.forge({ name, user, password }, (m) => send('forging', m)); if (typeof name === 'string') await remember({ machine: { ...machines.chosen, id: `own:${name}` } }); await made; });
 handle('mach:forget', async (name) => { await machines.forget(name); await remember({ machine: machines.chosen }); });
-handle('mach:bring', async (id) => { if (typeof id !== 'string') throw new Error('Bad input'); await machines.bring(id, (m) => send('forging', m)); await remember({ machine: machines.chosen }); });
+/** macOS lets an app read what the person chooses in its own window, even when it belongs to another app. */
+const chooseUtm = async (name, root) => { const r = await dialog.showOpenDialog(w, { title: `Choose ${name}`, message: `Choose ${name} and press Open. That lets sadnji copy it, and only it.`, buttonLabel: 'Open', defaultPath: path.join(root, `${name}.utm`), properties: ['openFile', 'openDirectory'], filters: [{ name: 'UTM', extensions: ['utm'] }] }); return r.canceled ? null : r.filePaths[0]; };
+handle('mach:bring', async (id) => { if (typeof id !== 'string') throw new Error('Bad input'); await machines.bring(id, (m) => send('forging', m), chooseUtm); await remember({ machine: machines.chosen }); });
 handle('mach:again', () => machines.again());
 handle('mach:allow', () => shell.openExternal('x-apple.systempreferences:com.apple.preference.security?Privacy_Automation'));
 handle('mach:check', (name) => { goodName(name); });

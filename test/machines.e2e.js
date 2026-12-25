@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { execFileSync, spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import http from 'node:http';
 import os from 'node:os';
@@ -42,6 +42,8 @@ try {
   await w.mouse.click(200, 300); await w.keyboard.press('Meta+3'); await until(() => w.isVisible('#v-rack'), 'the mixer'); await w.keyboard.press('Control+2'); await until(() => w.isVisible('#v-machines'), 'machines'); await until(async () => !(await w.isVisible('.mwait')), 'the desktop');
   await w.click('#moff'); assert.equal(readFileSync(path.join(vm, 'status'), 'utf8').trim(), 'started', 'one click only asks'); await w.click('#moff'); await at('is off.'); assert.match(log(), /utmctl stop 6D6ABA3D-\S+ --request/);
   // and it can leave UTM
-  await w.click('[data-move]'); await at('Bring warlock-fedora into sadnji?'); if (shots) await w.screenshot({ path: `${shots}/move-1.png` }); await w.click('[data-back]'); await at('is off.'); await w.click('.mname'); await at('Your Warlock'); if (shots) await w.screenshot({ path: `${shots}/move-0.png` }); await w.click('[data-move]'); await w.click('[data-bring]'); await at('Bringing warlock-fedora'); if (shots) await w.screenshot({ path: `${shots}/move-2.png` });
+  await w.click('[data-move]'); await at('Bring warlock-fedora into sadnji?'); if (shots) await w.screenshot({ path: `${shots}/move-1.png` }); await w.click('[data-back]'); await at('is off.'); await w.click('.mname'); await at('Your Warlock'); if (shots) await w.screenshot({ path: `${shots}/move-0.png` }); await w.click('[data-move]');
+  // macOS hides the folder of UTM: the person chooses the machine in a window of the Mac
+  const moved = path.join(dir, 'warlock-fedora.utm'); renameSync(utm, moved); await app.evaluate(({ dialog }, f) => { dialog.showOpenDialog = async (win, o) => { globalThis.asked = [!!win?.webContents, o.defaultPath, o.message]; return { canceled: false, filePaths: [f] }; }; }, moved); await w.click('[data-bring]'); await at('Bringing warlock-fedora'); await until(async () => app.evaluate(() => !!globalThis.asked), 'the window'); const asked2 = await app.evaluate(() => globalThis.asked); assert.equal(asked2[0], true); assert.match(asked2[1], /Documents\/warlock-fedora\.utm$/); assert.match(asked2[2], /Choose warlock-fedora/); if (shots) await w.screenshot({ path: `${shots}/move-2.png` });
   await until(async () => /lives in sadnji now/.test((await w.textContent('.toast').catch(() => '')) ?? ''), 'the end'); await until(async () => !(await w.isVisible('.mwait')) && await w.locator('.live canvas').count() === 1, 'its desktop, without UTM'); if (shots) await w.screenshot({ path: `${shots}/move-3.png` }); assert.equal(JSON.parse(readFileSync(path.join(data, 'settings.json'), 'utf8')).machine.id, 'own:warlock-fedora'); const asked = log().split('utmctl').length; await w.waitForTimeout(6000); assert.equal(log().split('utmctl').length, asked, 'UTM is left alone'); assert.deepEqual(errors, []); console.log('machines: ok');
 } finally { execFileSync('sh', ['-c', `pkill -f "[X]vnc :9 -rfbunixpath ${vm}" || true`]); execFileSync('sh', ['-c', 'pkill -f "[f]ake/vfkit" || true; pkill -f "[.]parts/vfkit" || true']); await app.close(); web.close(); rmSync(dir, { recursive: true, force: true }); }
