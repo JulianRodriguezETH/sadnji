@@ -4,11 +4,7 @@ permissions:
   contents: read
 jobs:
   test:
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [macos-latest, ubuntu-latest] # the scripts of Machine run on Linux
-    runs-on: ${{ matrix.os }}
+    runs-on: ubuntu-latest # the same tests run on a Mac before each release
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
