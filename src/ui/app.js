@@ -113,7 +113,7 @@ function stand(id, jump) {
   if (id === 'intro') fig.go(w * (small ? 0.42 : 0.5), h * (small ? 0.70 : 0.80), Math.min(h * 0.74, w * (small ? 0.92 : 0.7)), { cell: small ? [4, 6] : [5, 8], ground: 1, jump });
   else if (id === 'rack' && !small && h > 700) fig.go(w * 0.135, h - 74, Math.min(h * 0.36, w * 0.25), { cell: [4, 6], jump });
   else if (id === 'mix' && !small && h > 700) fig.go(Math.max(150, w / 2 - 440), h - 206, Math.min(h * 0.34, 330), { cell: [4, 6], jump });
-  else if (id === 'terms') fig.go(w * 0.48, 66 + h * 0.24, h * 0.225, { cell: [4, 6], ground: 1, jump }); else if (id === 'usage' && S.bare) fig.go(w * (small ? 0.56 : 0.655), h * (small ? 0.86 : 0.865), Math.min(h * (small ? 0.4 : 0.6), w * 0.9), { cell: small ? [4, 6] : [5, 8], ground: 1, jump }); else fig.away();
+  else if (id === 'terms' && h >= 600) fig.go(w * 0.48, 66 + h * 0.24, h * 0.225, { cell: [4, 6], ground: 1, jump }); else if (id === 'usage' && S.bare) fig.go(w * (small ? 0.56 : 0.655), h * (small ? 0.86 : 0.865), Math.min(h * (small ? 0.4 : 0.6), w * 0.9), { cell: small ? [4, 6] : [5, 8], ground: 1, jump }); else fig.away();
   $('#scene').hidden = !(id === 'usage' && S.bare); $('.plane').style.setProperty('--k', Math.min((w / 1440) * 0.9, (h / 900) * 1.05).toFixed(3));
 }
 addEventListener('resize', () => stand(S.view ?? 'intro', true));

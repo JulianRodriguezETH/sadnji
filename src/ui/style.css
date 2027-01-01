@@ -111,6 +111,8 @@ table{width:100%;border-collapse:collapse}th,td{padding:9px 10px 9px 0;text-alig
 @media(pointer:coarse){.seg button{min-height:34px;padding:0 12px}.key,.btn,.sound,.sound button{min-height:36px}.sound button{width:36px}}
 
 .by-codex header{color:#ffd21f}.field{overflow:hidden auto;scrollbar-width:none;bottom:66px}.pair{bottom:8px}
+/* a short window is all terminal: the figure leaves it the room */
+@media(max-height:599px){.field{top:122px}.band{top:97px}}
 
 .accs{position:absolute;z-index:6;width:min(310px,calc(100% - 20px));background:#000;color:#19ff5f;box-shadow:0 0 0 1px rgba(255,255,255,.5),0 22px 50px #000;font:400 13px/1.35 var(--mono)}.accs.codex{color:#ffd21f}.accs button{display:block;width:100%;text-align:left;padding:10px 14px;border-bottom:1px solid rgba(255,255,255,.16)}.accs button:hover{background:rgba(255,255,255,.1)}.accs [aria-pressed=true]{background:rgba(255,255,255,.16);box-shadow:inset 3px 0 0 currentColor}.accs b{display:block;font:400 18px/1.1 Pix,monospace}.accs span{color:rgba(255,255,255,.82);overflow-wrap:anywhere}.accs input{width:100%;border:0;background:none;color:#fff;padding:12px 14px;font:inherit;outline-offset:-2px}.accs input::placeholder{color:rgba(255,255,255,.66)}
 
@@ -263,7 +265,7 @@ table{width:100%;border-collapse:collapse}th,td{padding:9px 10px 9px 0;text-alig
 .term header>span:first-child{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.term header span small{font:400 12px/1 var(--mono);opacity:.8;margin-left:10px}.term header .at{font:400 12px/1 var(--mono);opacity:.8;margin-left:10px;white-space:nowrap}.term header .at:empty{display:none}
 .term header button.at{padding:4px 0;background:none;border:0;box-shadow:none;color:inherit;min-height:0;cursor:pointer}.term header button.at:hover,.term header button.at:focus-visible{opacity:1;text-decoration:underline;text-underline-offset:4px}
 .dock #fetch{min-height:30px;font-size:16px;padding:0 12px;border-color:#ff5a4d}.dock [hidden]{display:none!important}
-#grab{display:none}.mac #grab{display:block;position:fixed;inset:0 0 auto;height:62px;z-index:1;-webkit-app-region:drag}.mac[data-view=intro] #grab{height:45vh}.mac .view{-webkit-app-region:no-drag}.term header{cursor:grab}.term header:active{cursor:grabbing}.term header button{cursor:pointer}
+#grab{display:none}.mac #grab{display:block;position:fixed;inset:0 0 auto;height:62px;z-index:1;-webkit-app-region:drag}.mac[data-view=intro] #grab{height:45vh}.mac :is(.sheet,.big){-webkit-app-region:no-drag}.term header{cursor:grab}.term header:active{cursor:grabbing}.term header button{cursor:pointer}
 .pair .grip{width:15px;height:15px;z-index:2}
 
 /* machine: the desktop of the Linux on the left, its pods on the right */

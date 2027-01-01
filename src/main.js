@@ -353,7 +353,7 @@ on('term:close', (id) => { end(id); terms.delete(id); places.delete(id); opened.
 
 function open() {
   w = new BrowserWindow({
-    width: 1440, height: 900, minWidth: 900, minHeight: 640, show: false, backgroundColor: '#0c0b0b', title: 'sadnji',
+    width: 1440, height: 900, minWidth: 480, minHeight: 400, show: false, backgroundColor: '#0c0b0b', title: 'sadnji',
     titleBarStyle: process.platform === 'darwin' ? 'hiddenInset' : 'default', autoHideMenuBar: true,
     webPreferences: { preload: path.join(here, 'preload.cjs'), sandbox: true, contextIsolation: true, nodeIntegration: false, backgroundThrottling: false, additionalArguments: testing ? ['--sadnji-test'] : [] },
   });
