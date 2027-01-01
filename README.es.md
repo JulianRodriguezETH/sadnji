@@ -2,7 +2,7 @@
 
 <h3 align="center">Claude Code y Codex construyen lo mismo por separado.<br>sadnji busca la mezcla de los dos que pase todas las pruebas.</h3>
 
-<p align="center"><a href="https://github.com/JulianRodriguezETH/sadnji/releases/latest"><b>Descargar</b></a> &nbsp;·&nbsp; <a href="#usarlo">Usarlo</a> &nbsp;·&nbsp; <a href="#la-mezcladora">La mezcladora</a> &nbsp;·&nbsp; <a href="README.md">English</a></p>
+<p align="center"><a href="https://github.com/JulianRodriguezETH/sadnji/releases/latest"><b>Descargar</b></a> &nbsp;·&nbsp; <a href="#usarlo">Usarlo</a> &nbsp;·&nbsp; <a href="#la-mezcladora">La mezcladora</a> &nbsp;·&nbsp; <a href="#warlock">Warlock</a> &nbsp;·&nbsp; <a href="README.md">English</a></p>
 
 ![La mezcladora con la única mezcla que pasa todas las pruebas](docs/mix.jpg)
 
@@ -76,9 +76,11 @@ En tu carpeta no se mueve nada. Todo crece en una rama hasta que pulsas **Save t
 - **Gasta lo menos posible.** El que manda solo planea y lee, y las partes pequeñas quedan en manos de sus pruebas. Las partes pequeñas y medianas usan menos razonamiento en Codex, y Sonnet cuando Claude trabaja en ellas, salvo que hayas elegido un modelo. Tus conectores no se cargan. Aun así, un proyecto entero puede usar buena parte de tu plan.
 - El equipo no se duerme mientras construye, pero si cierras la tapa de un portátil sí.
 
-## La máquina
+## Warlock
 
-Un Linux entero, con su escritorio, dentro de la app. **Machine** es Warlock, una distribución de seguridad basada en Fedora. Crea una tuya desde cero y muestra su pantalla en vivo, igual de nítida que el resto y del tamaño de su espacio. Funcionan el ratón, el teclado, y copiar y pegar con tu Mac.
+![Warlock corriendo dentro de sadnji, con su escritorio a la izquierda y los pods a la derecha](docs/warlock.jpg)
+
+Un Linux entero, con su escritorio, dentro de la app. Warlock es una distribución de seguridad basada en Fedora, y **Machine** es su pestaña. Crea una tuya desde cero y muestra su pantalla en vivo, igual de nítida que el resto y del tamaño de su espacio. Funcionan el ratón, el teclado, y copiar y pegar con tu Mac.
 
 **Crear la tuya** pide un nombre, un usuario y una contraseña. sadnji baja la imagen oficial de Fedora y [vfkit](https://github.com/crc-org/vfkit), el programa pequeño que usan Podman y OpenShift Local, comprueba sus huellas, y corre adentro el instalador de Warlock. No hay que instalar nada más ni seguir pasos a mano: entre 8 y 15 minutos, según tu conexión, y 5 GB de disco para empezar. Puedes seguir trabajando, y si cierras la app a la mitad, sigue donde iba. Necesita un Mac con chip de Apple.
 

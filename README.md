@@ -2,7 +2,7 @@
 
 <h3 align="center">Claude Code and Codex build the same thing apart.<br>sadnji looks for the mix of both that passes every test.</h3>
 
-<p align="center"><a href="https://github.com/JulianRodriguezETH/sadnji/releases/latest"><b>Download</b></a> &nbsp;·&nbsp; <a href="#get-it">Get it</a> &nbsp;·&nbsp; <a href="#the-mixer">The mixer</a> &nbsp;·&nbsp; <a href="#one-terminal-for-both">One terminal</a> &nbsp;·&nbsp; <a href="#security-is-the-third-judge">Security</a> &nbsp;·&nbsp; <a href="README.es.md">Español</a></p>
+<p align="center"><a href="https://github.com/JulianRodriguezETH/sadnji/releases/latest"><b>Download</b></a> &nbsp;·&nbsp; <a href="#get-it">Get it</a> &nbsp;·&nbsp; <a href="#the-mixer">The mixer</a> &nbsp;·&nbsp; <a href="#one-terminal-for-both">One terminal</a> &nbsp;·&nbsp; <a href="#warlock">Warlock</a> &nbsp;·&nbsp; <a href="#security-is-the-third-judge">Security</a> &nbsp;·&nbsp; <a href="README.es.md">Español</a></p>
 
 ![The mixer after finding the one blend that passes every test](docs/mix.jpg)
 
@@ -76,9 +76,11 @@ Nothing in your folder moves. It all grows on one branch until you press **Save 
 - **It spends as little as it can.** The one in charge only plans and reads, and small parts are left to their tests. Small and medium parts use less reasoning in Codex, and Sonnet when Claude works on them, unless you chose a model. Your connectors are not loaded. A whole project can still use a good part of your plan.
 - Your computer stays awake while it builds, but closing the lid of a laptop still puts it to sleep.
 
-## The machine
+## Warlock
 
-A whole Linux, with its desktop, inside the app. **Machine** is Warlock, a security distribution based on Fedora. It makes one of your own from nothing and shows its screen live, as sharp as the rest and as big as its place. The mouse, the keyboard, and copy and paste with your Mac all work.
+![Warlock running inside sadnji, with its desktop on the left and the pods on the right](docs/warlock.jpg)
+
+A whole Linux, with its desktop, inside the app. Warlock is a security distribution based on Fedora, and **Machine** is its tab. It makes one of your own from nothing and shows its screen live, as sharp as the rest and as big as its place. The mouse, the keyboard, and copy and paste with your Mac all work.
 
 **Making your own** takes a name, a user and a password. sadnji downloads Fedora's official image and [vfkit](https://github.com/crc-org/vfkit), the small program Podman and OpenShift Local use, checks their fingerprints, and runs Warlock's installer inside. There is nothing else to install and no steps by hand: between 8 and 15 minutes, depending on your connection, and 5 GB of disk to begin with. You can go on working, and if you close the app halfway it picks up where it was. It needs a Mac with an Apple chip.
 
