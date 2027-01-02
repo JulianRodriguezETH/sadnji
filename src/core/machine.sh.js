@@ -86,6 +86,8 @@ if ! alive || [ "$(cat "$D/scale" 2>/dev/null)" != "$scale" ]; then
   N=$C/autostart/xfce4-notifyd.desktop; [ -e "$N" ] || { mkdir -p "$C/autostart"; printf '[Desktop Entry]\nType=Application\nName=Notices\nHidden=true\n' > "$N"; }
   setsid Xvnc :9 -rfbunixpath "$D/s" -rfbport -1 -SecurityTypes None -nolisten tcp -geometry 1280x740 -depth 24 -AcceptSetDesktopSize=1 -MaxDisconnectionTime=600 -desktop sadnji >"$D/x.log" 2>&1 </dev/null & echo $! > "$D/pid"
   for i in $(seq 80); do [ -S "$D/s" ] && break; sleep .1; done; [ -S "$D/s" ] || { tail -3 "$D/x.log" >&2; exit 3; }
+  # this desktop has a bus of its own, and the systemd that starts the pods is on the one of the person: podman is sent there
+  Q=$(command -v podman) && { mkdir -p "$C/bin"; printf '#!/bin/sh\n[ -S "$XDG_RUNTIME_DIR/bus" ] && export DBUS_SESSION_BUS_ADDRESS="unix:path=$XDG_RUNTIME_DIR/bus"\nexec "%s" "$@"\n' "$Q" > "$C/bin/podman"; chmod 755 "$C/bin/podman"; export PATH=$C/bin:$PATH; }
   [ -r /etc/locale.conf ] && . /etc/locale.conf # the language of the machine, not the one of whoever connects
   export DISPLAY=:9 XDG_CONFIG_HOME=$C LANG=\${LANG:-en_US.UTF-8}; unset WAYLAND_DISPLAY SESSION_MANAGER LC_ALL LC_MESSAGES LANGUAGE
   setsid dbus-run-session -- bash -c "$DRESS" sadnji "$scale" >"$D/xfce.log" 2>&1 </dev/null &
